@@ -187,6 +187,12 @@ def _when(norm: str, p: Parsed):
             p.time = f"{int(m.group(1))}:{m.group(2)}"
             break
     if not p.time:
+        # «с 8-9», «с 17 до 18», «между 7-8» — берём начало
+        m = re.search(r"(?:\bс|\bот|\bмежду|\bc)\s+(\d{1,2})\s*(?:-|–|—|до)\s*(\d{1,2})(?![\d:.])"
+                      r"(?!\s*(?:чел|человек|мест|пассаж|лей|lei|€|евро))", norm)
+        if m and 5 <= int(m.group(1)) <= 23 and 0 < int(m.group(2)) - int(m.group(1)) <= 3:
+            p.time = f"{int(m.group(1))}:00"
+    if not p.time:
         for m in _TIME_WORD_RE.finditer(norm):
             hour, suffix = int(m.group(1)), m.group(2) or ""
             after = norm[m.end(1):m.end(1) + 12]

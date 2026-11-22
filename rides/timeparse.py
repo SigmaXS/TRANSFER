@@ -9,7 +9,7 @@ DEFAULT_HOURS = 4   # время не указано
 AFTER_TRIP = 1      # сколько ещё держать заявку после указанного времени отъезда
 RELATIVE_AFTER = 2  # «через час» — время примерное, держим подольше
 DAY_ONLY_UNTIL = dtime(14, 0)  # «еду завтра» / «22.11» без времени — до 14:00 того дня
-DAY_ONLY_HOURS = 6             # …но написанное в тот же день — хотя бы 6 часов
+DAY_ONLY_HOURS = 3             # «сегодня» без времени, написанное в тот же день, — 3 часа
 
 
 def _end_of_day(d: date) -> datetime:
@@ -67,10 +67,13 @@ def trip_window(when: str | None, date_str: str | None, time_str: str | None,
         return trip.timestamp(), (trip + timedelta(hours=AFTER_TRIP)).timestamp(), True
 
     if explicit_day:
-        # «Еду завтра 22.11» без времени: обычно выезжают с утра — держим до 14:00 того дня,
-        # а написанное в тот же день — хотя бы DAY_ONLY_HOURS после сообщения (но не дольше конца дня)
+        # «Сегодня» без времени, написанное в тот же день, — DAY_ONLY_HOURS после сообщения.
+        # «Еду завтра 22.11» без времени: обычно выезжают с утра — держим до 14:00 того дня.
         start = max(posted, datetime.combine(day, dtime(0, 0), TZ))
-        end = max(datetime.combine(day, DAY_ONLY_UNTIL, TZ), posted + timedelta(hours=DAY_ONLY_HOURS))
+        if day == posted.date():
+            end = posted + timedelta(hours=DAY_ONLY_HOURS)
+        else:
+            end = datetime.combine(day, DAY_ONLY_UNTIL, TZ)
         return start.timestamp(), min(end, _end_of_day(day)).timestamp(), False
 
     hours = NOW_HOURS if when in ("сейчас", "срочно") else DEFAULT_HOURS
