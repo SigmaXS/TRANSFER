@@ -20,6 +20,7 @@ from aiohttp import web
 from .db import RidesDB
 from .notifier import Notifier
 from .parsing import DRIVER, PASSENGER, parse_message
+from .places import find_places
 from .posts import post_from_group
 from .timeparse import TZ
 
@@ -84,6 +85,7 @@ async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
     # «» Переслана ; РОРИТКАМО ;» — шапка пересланного сообщения Viber (с ошибками распознавания) — не текст заявки.
     # Без неё одинаковые пересылки из разных групп ещё и склеиваются как дубли.
     body = re.sub(r"^\W*пересл\w*[^\n]*?(?:;[^;\n]*;|\n)\s*", "", body, flags=re.I).strip()
+    sender, body = _fix_sender(sender, body)
     if len(body) < 6:
         return {"ok": True, "skipped": "empty"}
     p = parse_message(body)
@@ -111,6 +113,24 @@ async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
     sent = await notifier.dispatch(saved)
     log.info("Viber %s | %s → %s | отправлено %d", p.kind, p.from_place, p.to_place, sent)
     return {"ok": True, "kind": p.kind, "from": p.from_place, "to": p.to_place, "sent": sent}
+
+
+# Обрывок плашки Viber «Новые сообщения» вместо имени автора: «овые», «Новые», «новые сообщения»
+_JUNK_SENDER_RE = re.compile(r"^\W*(?:н?овы[еяй]\w*|сообщени\w*|непрочитан\w*|new\s*messages?)\b.*$", re.I)
+_NAME_LINE_RE = re.compile(r"^[A-ZА-ЯЁ][\w'’.-]*(?:\s+[A-ZА-ЯЁ][\w'’.-]*){0,2}$")
+
+
+def _fix_sender(sender: str | None, body: str) -> tuple[str | None, str]:
+    """Имя автора «овые», а настоящее имя — первой строкой текста: переставляем на место."""
+    s = (sender or "").strip()
+    if not s or not _JUNK_SENDER_RE.match(s):
+        return sender, body
+    first, sep, rest = body.partition("\n")
+    first = first.strip()
+    if sep and rest.strip() and len(first) <= 40 and _NAME_LINE_RE.match(first) \
+            and not re.search(r"\d", first) and not find_places(first):
+        return first, rest.strip()
+    return None, body
 
 
 _PLACEHOLDER_RE = re.compile(r"^%\w+(\(\))?$")  # переменная Tasker, которую не подставили

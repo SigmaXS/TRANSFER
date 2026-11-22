@@ -161,7 +161,10 @@ def merge_duplicates(posts: list[dict], phone_of) -> list[dict]:
         if twin is None:
             out.append(p)
             continue
-        keep, drop = (p, twin) if (p["_phone"] and not twin["_phone"]) else (twin, p)
+        def score(x):   # с телефоном лучше; имя «овые» (обрывок плашки Viber) — хуже
+            name = x.get("author_name") or ""
+            return bool(x["_phone"]), bool(name[:1].isupper())
+        keep, drop = (p, twin) if score(p) > score(twin) else (twin, p)
         keep["also"] = list(dict.fromkeys((keep.get("also") or []) + (drop.get("also") or [])
                                           + [drop.get("chat") or "бот"]))
         keep["also"] = [c for c in keep["also"] if c != keep.get("chat")]
