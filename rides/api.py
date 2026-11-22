@@ -15,7 +15,7 @@ import time
 from aiohttp import web
 
 from .db import RidesDB
-from .filters import ROUTE, Filter, matches, rank
+from .filters import ROUTE, Filter, feed_key, matches, rank
 from .parsing import DRIVER, PASSENGER
 from .places import PLACES, POPULAR, RO_NAMES, resolve_place
 from .posts import post_to_parsed, viber_group_link
@@ -94,17 +94,15 @@ def make_api(app: web.Application, db: RidesDB) -> None:
         frm, to = _spec(q.get("from")), _spec(q.get("to"))
         f = Filter(ROUTE, frm, to, both_ways=q.get("both", "1") == "1") if (frm or to) else None
         posts = [p for p in await db.live_posts(kind) if f is None or matches(f, post_to_parsed(p))]
-        if f is not None:
-            # Сначала ровно то, что ищут, потом всё остальное: «Кишинёв → Бендеры» выше
-            # «Кишинёв → Тирасполь», а обратное направление и перевозчики — в конце.
-            # sorted устойчив: внутри группы остаётся прежний порядок (по времени поездки).
-            ranked = [(rank(f, post_to_parsed(p)), p) for p in posts]
-            # Заданы и «откуда», и «куда» — обратное направление обычных заявок не показываем:
-            # ищут «Бендеры → Кишинёв», а «Кишинёв → Тирасполь» им не нужен. Перевозчики и
-            # объявления «в обе стороны» (rank 4) остаются, но в конце списка.
-            if f.from_place and f.to_place:
-                ranked = [(r, p) for r, p in ranked if r not in (2, 3)]
-            posts = [p for _, p in sorted(ranked, key=lambda x: x[0])]
+        # Порядок: туда, куда ищут → обратно → перевозчики; внутри — по дню, сначала со временем
+        # (см. feed_key). Заданы и «откуда», и «куда» — обратное направление обычных заявок не
+        # показываем: ищут «Бендеры → Кишинёв», а «Кишинёв → Тирасполь» им не нужен.
+        now = time.time()
+        ranked = [(rank(f, post_to_parsed(p)) if f is not None else (4 if p.get("is_ad") else 0), p)
+                  for p in posts]
+        if f is not None and f.from_place and f.to_place:
+            ranked = [(r, p) for r, p in ranked if r not in (2, 3)]
+        posts = [p for r, p in sorted(ranked, key=lambda x: feed_key(x[1], x[0], now))]
         try:
             offset = max(0, int(q.get("offset", 0)))
             limit = min(50, max(1, int(q.get("limit", 20))))

@@ -110,6 +110,25 @@ def rank(f: Filter, p: Parsed) -> int:
     return 4
 
 
+def feed_key(post: dict, r: int, now: float):
+    """Порядок ленты:
+    1) туда, куда ищут (точно или соседние города) → обратно → перевозчики;
+    2) по дню поездки: сегодня, завтра, …;
+    3) внутри дня — сначала со временем («сейчас», «через час», «в 18:00») по порядку,
+       потом уже прошедшие по времени, потом без времени (свежие выше)."""
+    from datetime import datetime
+    from .timeparse import TZ
+    group = 0 if r in (0, 1) else 1 if r in (2, 3) else 2
+    today = datetime.fromtimestamp(now, TZ).date()
+    day = max(datetime.fromtimestamp(post["trip_at"], TZ).date(), today)
+    timed = post.get("has_time") or (post.get("when_label") or "") in ("сейчас", "срочно")
+    if timed:
+        bucket, t = (0, post["trip_at"]) if post["trip_at"] >= now - 1800 else (1, -post["trip_at"])
+    else:
+        bucket, t = 2, -(post.get("ts") or 0)
+    return group, day, bucket, t, r
+
+
 def matches(f: Filter, p: Parsed) -> bool:
     if not p.places:
         return False

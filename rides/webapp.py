@@ -20,7 +20,7 @@ from aiohttp import web
 from .api import _item, _phone, _spec
 from .carrier import is_carrier
 from .db import DRIVER_ROLE, PASSENGER_ROLE, RidesDB
-from .filters import ROUTE, Filter, matches, rank
+from .filters import ROUTE, Filter, feed_key, matches, rank
 from .parsing import DRIVER, PASSENGER
 from .places import PLACES, POPULAR, RO_NAMES, resolve_place
 from .posts import format_post, post_from_bot, post_to_parsed, viber_links
@@ -206,9 +206,8 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
             key = "today" if d <= today else "tomorrow" if d == today + timedelta(days=1) else d.isoformat()
             counts[key] = counts.get(key, 0) + 1
         posts = [p for p in base if _day_ok(p, day)]
-        if f is not None:
-            ranked = [(rank(f, post_to_parsed(p)), p) for p in posts]
-            posts = [p for _, p in sorted(ranked, key=lambda x: x[0])]
+        now = time.time()
+        posts.sort(key=lambda p: feed_key(p, rank(f, post_to_parsed(p)) if f is not None else 0, now))
         items = [_card(p) for p in posts]
         for it, p in zip(items, posts):
             it["own"] = p.get("author_id") == user["id"]
