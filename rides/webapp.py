@@ -98,7 +98,7 @@ def _tg_links(p: dict) -> dict:
 
 
 # «Часто ездит»: сколько поездок за 30 дней было с этого номера (кэш на час)
-FREQ_STAR, FREQ_CARRIER = 10, 30
+FREQ_STAR = 10
 _freq: dict = {"at": 0.0, "map": {}}
 
 
@@ -127,8 +127,6 @@ def _badge(p: dict) -> dict | None:
     n = _freq["map"].get(_phone_key(_phone(p)) or "")
     if not n:
         return None
-    if n >= FREQ_CARRIER:
-        return {"icon": "🚐", "text": f"похоже на перевозчика · {n} поездок за месяц", "kind": "carrier"}
     return {"icon": "⭐", "text": f"часто ездит · {n} поездок за месяц", "kind": "star"}
 
 
