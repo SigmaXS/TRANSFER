@@ -453,7 +453,7 @@ class RidesDB:
         from .parsing import parse_message
         from .timeparse import TZ, trip_window
         rows = await self.pool.fetch(
-            "SELECT id, ts, text, kind, people, seats, trip_at, has_time, when_label FROM ride_posts"
+            "SELECT id, ts, text, kind, people, seats, trip_at, expires_at, has_time, when_label FROM ride_posts"
             " WHERE active AND source='group' AND expires_at > $1 AND text IS NOT NULL"
             " AND NOT COALESCE(edited, FALSE)", time.time())
         changed = 0
@@ -463,7 +463,7 @@ class RidesDB:
             # Время и дата тоже заново: «выезд 9.00», «17.00-17.30», «в течении часа»
             trip_at, expires_at, has_time = trip_window(p.when, p.date, p.time, datetime.fromtimestamp(r["ts"], TZ), p.in_min)
             if (kind, p.people, p.seats, has_time, p.when) != (r["kind"], r["people"], r["seats"], r["has_time"], r["when_label"]) \
-                    or abs((r["trip_at"] or 0) - trip_at) > 60:
+                    or abs((r["trip_at"] or 0) - trip_at) > 60 or abs((r["expires_at"] or 0) - expires_at) > 60:
                 await self.pool.execute(
                     "UPDATE ride_posts SET kind=$2, people=$3, seats=$4, trip_at=$5, expires_at=$6, has_time=$7, when_label=$8"
                     " WHERE id=$1", r["id"], kind, p.people, p.seats, trip_at, expires_at, has_time, p.when)
