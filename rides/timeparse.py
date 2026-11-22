@@ -50,7 +50,9 @@ def trip_window(when: str | None, date_str: str | None, time_str: str | None,
             # «Еду сегодня 02.03», а сегодня 24.10 — сообщение старое (из истории), поездка была тогда.
             offset = {"сегодня": 0, "завтра": 1, "послезавтра": 2}.get(when or "")
             if offset is not None and abs((cand - (posted.date() + timedelta(days=offset))).days) > 1:
-                return _gone(cand)
+                # «на завтра 28.11», написанное 27.10, — ошибка в месяце или старое сообщение.
+                # Дата в тексте может быть и в будущем, поэтому «ушло» считаем от дня сообщения.
+                return _gone(min(cand, posted.date() + timedelta(days=offset)))
             day, explicit_day = cand, True
         except ValueError:
             pass
