@@ -21,8 +21,10 @@ from .places import PLACES, POPULAR, RO_NAMES, resolve_place
 from .posts import post_to_parsed, viber_group_link
 from .timeparse import TZ, trip_label
 
-# «069 123 456», «0 61 039 793» (пробел после нуля), «+373 69…», ПМР «777 12345»
-_PHONE_RE = re.compile(r"(?:\+?373[\s-]?|\b0[\s-]?)\d{2}[\s-]?\d{2,3}[\s-]?\d{2,3}|\b77\d{5,6}\b|\b[56]\d{6}\b")
+# «069 123 456», «0 61 039 793» (пробел после нуля), «+373 69…», ПМР «777 12345»,
+# мобильный без нуля «68106532», «69 123 456», «79-12-34-56»
+_PHONE_RE = re.compile(r"\+?373[\s-]?77\d[\s-]?\d{2}[\s-]?\d{3}\b|(?:\+?373[\s-]?|\b0[\s-]?)\d{2}[\s-]?\d{2,3}[\s-]?\d{2,3}|\b77\d{5,6}\b"
+                       r"|\b[67]\d[\s-]?\d{2,3}[\s-]?\d{2,3}(?:[\s-]?\d{2})?\b|\b[56]\d{6}\b")
 
 
 def _api_key() -> str:
@@ -43,6 +45,10 @@ def _phone(post: dict) -> str | None:
         return post["phone"]
     for m in _PHONE_RE.finditer(post.get("text") or ""):
         ph = re.sub(r"[\s-]", "", m.group(0))
+        if ph[0] in "67" and not ph.startswith("77") and len(ph) != 7:
+            if len(ph) != 8:
+                continue                              # «69 12 34» — не номер
+            ph = "0" + ph                             # мобильный Молдовы без нуля: 68106532 → 068106532
         if not ph.startswith("0") or len(ph) == 9:   # 0 + 8 цифр; «0 12 15 20» — не номер
             return ph
     return None
