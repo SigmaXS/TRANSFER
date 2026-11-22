@@ -9,6 +9,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand, BotCommandScopeChat, MenuButtonWebApp, WebAppInfo
 
 from rides.db import RidesDB
+from rides.digest import daily_digest
 from rides.handlers import ADMIN_IDS, router as rides_router
 from rides.listener import Watcher, make_client
 from rides.notifier import Notifier
@@ -49,6 +50,8 @@ async def setup_profile(bot: Bot):
                       BotCommand(command="addsource", description="Добавить группу: /addsource @group"),
                       BotCommand(command="paste", description="Вставлять заявки из Viber: /paste Название"),
                       BotCommand(command="stats", description="Статистика заявок"),
+                      BotCommand(command="empty", description="Ищут, но нет: /empty [дней]"),
+                      BotCommand(command="fixes", description="Журнал правок и жалоб"),
                       BotCommand(command="grant", description="Продлить доступ: /grant id дней")]
         for admin_id in ADMIN_IDS:
             try:
@@ -91,7 +94,7 @@ async def main():
     await setup_profile(bot)
 
     await run_server(rides_db, notifier)  # приём заявок с телефона (Viber)
-    tasks = [dp.start_polling(bot), poll_sites(rides_db)]
+    tasks = [dp.start_polling(bot), poll_sites(rides_db), daily_digest(bot, rides_db)]
     if watcher:
         tasks.append(client.run_until_disconnected())
     await asyncio.gather(*tasks)

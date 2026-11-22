@@ -97,8 +97,44 @@ def _tg_links(p: dict) -> dict:
     return {"msg_link": link, "private": False, "join": link.rsplit("/", 1)[0]}
 
 
+# «Часто ездит»: сколько поездок за 30 дней было с этого номера (кэш на час)
+FREQ_STAR, FREQ_CARRIER = 10, 30
+_freq: dict = {"at": 0.0, "map": {}}
+
+
+def _phone_key(ph: str | None) -> str | None:
+    d = re.sub(r"\D", "", ph or "")
+    return d[-8:] if len(d) >= 7 else None
+
+
+async def refresh_freq(db: RidesDB) -> None:
+    if time.time() - _freq["at"] < 3600:
+        return
+    _freq["at"] = time.time()
+    trips: dict[str, set] = {}
+    try:
+        for p in await db.posts_for_stats(30):
+            key = _phone_key(_phone(p))
+            if key:   # одна поездка = день + маршрут (одно объявление в трёх группах — одна поездка)
+                trips.setdefault(key, set()).add(
+                    (datetime.fromtimestamp(p["ts"], TZ).date(), p.get("from_place"), p.get("to_place")))
+        _freq["map"] = {k: len(v) for k, v in trips.items() if len(v) >= FREQ_STAR}
+    except Exception as e:  # noqa: BLE001 — значок не критичен
+        log_.warning("Частота поездок: %s", e)
+
+
+def _badge(p: dict) -> dict | None:
+    n = _freq["map"].get(_phone_key(_phone(p)) or "")
+    if not n:
+        return None
+    if n >= FREQ_CARRIER:
+        return {"icon": "🚐", "text": f"похоже на перевозчика · {n} поездок за месяц", "kind": "carrier"}
+    return {"icon": "⭐", "text": f"часто ездит · {n} поездок за месяц", "kind": "star"}
+
+
 def _card(p: dict, stale: bool = False) -> dict:
     it = _item(p)
+    it["badge"] = _badge(p)
     it.update(_tg_links(p))
     it.update({
         "id": p.get("id"),
@@ -192,6 +228,7 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         frm, to = _spec(q.get("from")), _spec(q.get("to"))
         f = Filter(ROUTE, frm, to, both_ways=True) if (frm or to) else None
         day = q.get("day", "all")
+        await refresh_freq(db)
         base = [p for p in await db.live_posts(kind, limit=500)
                 if not is_carrier(p) and (f is None or matches(f, post_to_parsed(p)))]
         if f is not None and f.from_place and f.to_place:
@@ -383,16 +420,29 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
     async def report(request):
         user = await auth(request)
         b = await body(request)
-        p = await db.get_post(int(b.get("id") or 0))
-        if p:
-            for admin in ADMIN_IDS:
-                try:
-                    await notifier.bot.send_message(
-                        admin, f"⚠️ Жалоба из Mini App (от {user['id']}): {html.escape(b.get('reason') or '')}\n\n"
-                               + format_post(p), parse_mode="HTML", disable_web_page_preview=True)
-                except Exception:  # noqa: BLE001
-                    pass
-        return web.json_response({"ok": True})
+        reason = str(b.get("reason") or "жалоба")[:60]
+        try:
+            pid = int(b.get("id") or 0)
+        except (TypeError, ValueError):
+            pid = 0
+        if user["id"] not in ADMIN_IDS and await db.reports_today(user["id"]) >= 20:
+            raise web.HTTPTooManyRequests(text='{"error":"Слишком много жалоб за сутки"}',
+                                          content_type="application/json")
+        res = await db.report_post(user["id"], pid, reason)
+        if res is None:
+            return web.json_response({"ok": True})
+        n, hidden = res
+        p = await db.get_post(pid)
+        await log(user["id"], "report", {"id": pid, "reason": reason, "n": n})
+        head = (f"🙈 Скрыто после {n} жалоб" if hidden else f"⚠️ Жалоба {n}/{db.REPORTS_TO_HIDE}") \
+            + f" (от {user['id']}): {html.escape(reason)}"
+        for admin in ADMIN_IDS:
+            try:
+                await notifier.bot.send_message(admin, head + "\n\n" + format_post(p), parse_mode="HTML",
+                                                disable_web_page_preview=True)
+            except Exception:  # noqa: BLE001
+                pass
+        return web.json_response({"ok": True, "n": n, "hidden": hidden})
 
     # ---------- админ: удалить / исправить объявление ----------
     async def admin_post(request):

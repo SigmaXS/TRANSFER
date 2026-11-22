@@ -112,6 +112,15 @@ CREATE TABLE IF NOT EXISTS ride_fixes (
 );
 CREATE INDEX IF NOT EXISTS ride_posts_live ON ride_posts (kind, expires_at);
 
+-- Жалобы пользователей на объявления: один голос от человека; после 3 — объявление прячется
+CREATE TABLE IF NOT EXISTS ride_reports (
+    post_id INT,
+    user_id BIGINT,
+    reason TEXT,
+    ts DOUBLE PRECISION,
+    PRIMARY KEY (post_id, user_id)
+);
+
 -- Группы, добавленные админом из бота (в дополнение к sources.txt и RIDES_SOURCES)
 CREATE TABLE IF NOT EXISTS ride_sources (
     id SERIAL PRIMARY KEY,
@@ -411,6 +420,56 @@ class RidesDB:
             " VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb)",
             time.time(), admin_id, old["id"], action, reason, old.get("text") or old.get("comment"),
             json.dumps(pick(old), ensure_ascii=False), json.dumps(pick(new), ensure_ascii=False) if new else None)
+
+    # --- жалобы ---
+    REPORTS_TO_HIDE = 3
+
+    async def report_post(self, user_id: int, post_id: int, reason: str) -> tuple[int, bool] | None:
+        """Жалоба: в журнал правок; после REPORTS_TO_HIDE разных людей объявление прячется.
+        Возвращает (сколько жалоб, спрятано ли сейчас) или None, если объявления нет."""
+        post = await self.get_post(post_id)
+        if not post:
+            return None
+        added = await self.pool.execute(
+            "INSERT INTO ride_reports (post_id, user_id, reason, ts) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING",
+            post_id, user_id, reason, time.time())
+        if added.endswith(" 1"):
+            await self._log_fix(user_id, post, "report", reason, None)
+        n = await self.pool.fetchval("SELECT count(*) FROM ride_reports WHERE post_id=$1", post_id)
+        hidden = False
+        if n >= self.REPORTS_TO_HIDE and post.get("active"):
+            await self.pool.execute("UPDATE ride_posts SET active=FALSE WHERE id=$1", post_id)
+            reasons = [r["reason"] for r in await self.pool.fetch(
+                "SELECT reason FROM ride_reports WHERE post_id=$1", post_id)]
+            await self._log_fix(0, post, "auto_hide", f"{n} жалоб: " + ", ".join(reasons), None)
+            hidden = True
+        return n, hidden
+
+    async def reports_today(self, user_id: int) -> int:
+        return await self.pool.fetchval("SELECT count(*) FROM ride_reports WHERE user_id=$1 AND ts > $2",
+                                        user_id, time.time() - DAY)
+
+    # --- «ищут, но нет» и «часто ездит» ---
+    async def empty_searches(self, since: float, skip_users: set[int]) -> list[dict]:
+        """Маршруты, которые искали, а находили (почти) ничего: для подсказки админу."""
+        rows = await self.pool.fetch(
+            """SELECT data->>'mode' AS mode, data->>'from' AS frm, data->>'to' AS dst,
+                      count(*) AS n, count(DISTINCT user_id) AS people,
+                      round(avg((data->>'found')::int), 1) AS found
+                 FROM ride_events
+                WHERE type='search' AND ts >= $1 AND NOT (user_id = ANY($2::bigint[]))
+                  AND COALESCE(data->>'from','') <> '' AND COALESCE(data->>'to','') <> ''
+                GROUP BY 1, 2, 3
+               HAVING avg((data->>'found')::int) < 1 AND count(*) >= 3
+                ORDER BY count(DISTINCT user_id) DESC, count(*) DESC LIMIT 10""",
+            since, list(skip_users))
+        return [dict(r) for r in rows]
+
+    async def posts_for_stats(self, days: int = 30) -> list[dict]:
+        rows = await self.pool.fetch(
+            "SELECT ts, kind, from_place, to_place, is_ad, phone, text, chat, source FROM ride_posts WHERE ts > $1",
+            time.time() - days * DAY)
+        return [dict(r) for r in rows]
 
     async def fixes(self, days: int = 30) -> list[dict]:
         rows = await self.pool.fetch("SELECT * FROM ride_fixes WHERE ts > $1 ORDER BY ts",

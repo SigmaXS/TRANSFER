@@ -41,7 +41,10 @@ a{color:inherit;text-decoration:none}
 .card{cursor:pointer;transition:transform .08s,border-color .15s}
 .card:active{transform:scale(.985);border-color:var(--stroke,#35516A)}
 .more{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:12.5px;color:var(--acc);font-weight:600}
-.more span{color:var(--mut);font-weight:500}
+.more span{color:var(--mut);font-weight:500;display:flex;align-items:center;gap:10px}
+.more .rep{background:none;border:1px solid var(--line);color:var(--mut);font:inherit;font-size:11.5px;padding:3px 8px;border-radius:8px}
+.badge{display:inline-block;margin-top:6px;font-size:11.5px;font-weight:600;color:var(--acc);background:var(--accdim);padding:3px 8px;border-radius:8px}
+.badge.cr{color:var(--mut);background:var(--sur3)}
 .chip i{font-style:normal;opacity:.7;margin-left:4px;font-weight:600}
 .over{transition:transform .2s ease}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -380,9 +383,10 @@ function cardHtml(it, i) {
   return `<div class="card${it.stale ? ' stale' : ''}" data-i="${i}">
     <div class="ct">${cardTag(it)}${cardTime(it)}</div>
     <div class="rt">${esc(routeOf(it))}</div><div class="meta">${meta}</div>
+    ${it.badge ? `<div class="badge ${it.badge.kind === 'carrier' ? 'cr' : ''}">${esc(it.badge.icon + ' ' + it.badge.text)}</div>` : ''}
     ${short ? `<div class="txt">${esc(short)}</div>` : '<div style="height:10px"></div>'}
     ${acts ? `<div class="acts">${acts}</div>` : ''}
-    <div class="more">Подробнее<span>›</span></div></div>`;
+    <div class="more">Подробнее<span>${!it.own && typeof it.id === 'number' ? '<button class="rep" data-act="report" aria-label="Пожаловаться">⚠️ Не так?</button>' : ''}›</span></div></div>`;
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
@@ -401,7 +405,21 @@ document.addEventListener('click', e => {
   else if (act === 'copy') copy(pretty(a.dataset.ph), 'Номер скопирован');
   else if (act === 'tg') openUrl('https://t.me/' + a.dataset.u);
   else if (act === 'url') openUrl(a.dataset.url);
+  else if (act === 'report') { const c = a.closest('.card'); const it = c && S.items[+c.dataset.i]; if (it) reportPost(it) }
 }, true);
+
+// Жалоба: «Не отвечает», «Неактуально», «Ошибка / спам». После 3 жалоб от разных людей заявка прячется.
+function reportPost(it) {
+  const send = reason => api('report', { method: 'POST', body: { id: it.id, reason } }).then(r => {
+    if (r && r.hidden) { toast('Спасибо! Заявка скрыта'); S.items = S.items.filter(x => x.id !== it.id); loadRides() }
+    else toast('Спасибо, учтём');
+  }).catch(e => toast(e.message));
+  if (tg && tg.showPopup) tg.showPopup({ title: 'Что не так?', message: 'После трёх жалоб заявка пропадёт из ленты', buttons: [
+    { id: 'Не отвечает', type: 'default', text: 'Не отвечает' },
+    { id: 'Неактуально', type: 'default', text: 'Уехал / мест нет' },
+    { id: 'Ошибка / спам', type: 'destructive', text: 'Ошибка / спам' }] }, id => id && send(id));
+  else send('жалоба');
+}
 
 // ---------- поиск ----------
 function renderRoute() {
@@ -464,7 +482,8 @@ function openDetail(it) {
   const srcRow = (it.group_link
     ? `<button class="kv" data-act="url" data-url="${esc(it.group_link)}"><span>Откуда взято</span><b class="lnk">${esc(it.source_label)} ›</b></button>`
     : `<div class="kv"><span>Откуда взято</span><b>${esc(it.source_label)}</b></div>`)
-    + ((it.also || []).length ? `<div class="kv"><span>Тоже написал в</span><b>${it.also.map(esc).join(', ')}</b></div>` : '');
+    + ((it.also || []).length ? `<div class="kv"><span>Тоже написал в</span><b>${it.also.map(esc).join(', ')}</b></div>` : '')
+    + (it.badge ? `<div class="kv"><span>Этот номер</span><b>${esc(it.badge.icon + ' ' + it.badge.text)}</b></div>` : '');
   const text = (it.text || '').trim();
   $('#o-detail').innerHTML = `
     <div class="hero"><span class="tag ${it.stale ? 'old' : isCar ? 'car' : 'pas'}">${it.stale ? '🕓 Ездит по этому маршруту' : isCar ? '🚗 Свободная машина' : '🙋 Ищет машину'}</span>
@@ -487,7 +506,7 @@ function openDetail(it) {
     <div class="grp" style="margin-top:10px">
       <button class="it" id="d-follow"><div class="ic">🔔</div><div class="t"><b>Присылать такие поездки</b><span>${esc(routeOf(it))}</span></div><div class="sw ${following ? 'on' : ''}"></div></button>
       ${it.own ? `<button class="it" id="d-close"><div class="ic">✕</div><div class="t"><b>Снять объявление</b><span>Уже нашли машину или пассажиров</span></div><span class="arr">›</span></button>`
-               : `<button class="it" id="d-report"><div class="ic">⚠️</div><div class="t"><b>Пожаловаться</b><span>Не актуально, перевозчик или спам</span></div><span class="arr">›</span></button>`}
+               : `<button class="it" id="d-report"><div class="ic">⚠️</div><div class="t"><b>Пожаловаться</b><span>Не отвечает, уехал, ошибка или спам</span></div><span class="arr">›</span></button>`}
     </div>
     ${S.me && S.me.is_admin && typeof it.id === 'number' ? `<div class="lbl"><span>Только для вас${it.edited ? ' · ✏️ исправлено' : ''}</span></div>
     <div class="grp adm">
@@ -511,11 +530,7 @@ function openDetail(it) {
     } catch (er) { toast(er.message) }
   };
   const rep = $('#d-report');
-  if (rep) rep.onclick = () => {
-    const send = reason => api('report', { method: 'POST', body: { id: it.id, reason } }).then(() => toast('Спасибо, проверим'));
-    if (tg && tg.showPopup) tg.showPopup({ title: 'Пожаловаться', message: 'Что не так с объявлением?', buttons: [{ id: 'Не актуально', type: 'default', text: 'Не актуально' }, { id: 'Перевозчик / реклама', type: 'default', text: 'Перевозчик' }, { id: 'Спам', type: 'destructive', text: 'Спам' }] }, id => id && send(id));
-    else send('жалоба');
-  };
+  if (rep) rep.onclick = () => reportPost(it);
   const cl = $('#d-close');
   if (cl) cl.onclick = () => closePost(it.id);
   openOver('o-detail');

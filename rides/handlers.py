@@ -1,5 +1,5 @@
 """Бот «Попутчики»: для людей — одно приветствие и кнопка Mini App (всё остальное — внутри Mini App).
-Для админа — команды: /grant, /stats, /findgroups, /addsource, /sources, /paste, /viberreset, /ingestlog, /fixes.
+Для админа — команды: /grant, /stats, /findgroups, /addsource, /sources, /paste, /viberreset, /ingestlog, /fixes, /empty.
 """
 import html
 import os
@@ -346,9 +346,18 @@ async def fixes_log(msg: Message, rides_db: RidesDB, command: CommandObject):
                 r[k] = json.loads(r[k])
         r["time"] = datetime.fromtimestamp(r["ts"], TZ).strftime("%Y-%m-%d %H:%M")
         out.append(json.dumps(r, ensure_ascii=False, default=str))
-    edits = sum(1 for r in rows if r["action"] == "edit")
+    n = lambda a: sum(1 for r in rows if r["action"] == a)  # noqa: E731
     await msg.answer_document(BufferedInputFile("\n".join(out).encode(), filename=f"fixes-{days}d.jsonl"),
-                              caption=f"Правок: {edits}, удалений: {len(rows) - edits} за {days} дн.")
+                              caption=f"За {days} дн.: правок {n('edit')}, удалений {n('delete')}, "
+                                      f"жалоб {n('report')}, скрыто по жалобам {n('auto_hide')}")
+
+
+@router.message(Command("empty"), F.from_user.id.in_(ADMIN_IDS))
+async def empty_routes(msg: Message, rides_db: RidesDB, command: CommandObject):
+    """/empty [дней] — «Ищут, но нет»: маршруты, которые ищут, а находят ничего."""
+    from .digest import empty_text
+    days = int(command.args) if command.args and command.args.strip().isdigit() else 1
+    await msg.answer(await empty_text(rides_db, days), parse_mode="HTML", disable_web_page_preview=True)
 
 
 @router.message(F.chat.type == "private")
