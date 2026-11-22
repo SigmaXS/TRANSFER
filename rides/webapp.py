@@ -20,7 +20,7 @@ from aiohttp import web
 from .api import _item, _phone, _spec
 from .carrier import is_carrier
 from .db import DRIVER_ROLE, PASSENGER_ROLE, RidesDB
-from .filters import ROUTE, Filter, feed_key, matches, rank
+from .filters import ROUTE, Filter, feed_key, matches, merge_duplicates, rank
 from .parsing import DRIVER, PASSENGER
 from .places import PLACES, POPULAR, RO_NAMES, resolve_place
 from .posts import format_post, post_from_bot, post_to_parsed, viber_links
@@ -198,6 +198,7 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
             # Обратное направление в списке не показываем — и в счётчиках чипов не считаем,
             # иначе «Все дни 11», а в списке 2
             base = [p for p in base if rank(f, post_to_parsed(p)) not in (2, 3)]
+        base = merge_duplicates(base, _phone)   # одна и та же заявка в разных группах — одна карточка
         # Сколько поездок в каждый день — для чипов «Сегодня 12 · Завтра 31»
         today = datetime.now(TZ).date()
         counts = {"all": len(base)}

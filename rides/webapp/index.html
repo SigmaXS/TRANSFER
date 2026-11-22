@@ -373,7 +373,8 @@ function groupBtn(it) {
 function cardHtml(it, i) {
   const text = (it.text || it.comment || '').trim();
   const short = text.length > 170 ? text.slice(0, 170) + '…' : text;
-  const meta = [who(it), it.source_label, it.ago].filter(Boolean).map(esc).join(' · ');
+  const also = (it.also || []).length ? `+ ещё в ${it.also.length === 1 ? '1 группе' : it.also.length + ' группах'}` : '';
+  const meta = [who(it), it.source_label, also, it.ago].filter(Boolean).map(esc).join(' · ');
   const call = it.phone ? `<a class="btn y" data-act="call" data-ph="${esc(it.phone)}">📞 Позвонить</a>` : '';
   const acts = call + groupBtn(it);
   return `<div class="card${it.stale ? ' stale' : ''}" data-i="${i}">
@@ -460,9 +461,10 @@ function openDetail(it) {
   const isCar = it.kind === 'driver';
   const sub = [it.when, isCar && it.seats ? `${it.seats} ${plural(it.seats, 'свободное место', 'свободных места', 'свободных мест')}` : '', !isCar && it.people ? `${it.people} чел.` : ''].filter(Boolean).join(' · ');
   const following = S.me && S.me.filters.some(f => f.want === it.kind && f.from === it.from && f.to === it.to && f.enabled);
-  const srcRow = it.group_link
+  const srcRow = (it.group_link
     ? `<button class="kv" data-act="url" data-url="${esc(it.group_link)}"><span>Откуда взято</span><b class="lnk">${esc(it.source_label)} ›</b></button>`
-    : `<div class="kv"><span>Откуда взято</span><b>${esc(it.source_label)}</b></div>`;
+    : `<div class="kv"><span>Откуда взято</span><b>${esc(it.source_label)}</b></div>`)
+    + ((it.also || []).length ? `<div class="kv"><span>Тоже написал в</span><b>${it.also.map(esc).join(', ')}</b></div>` : '');
   const text = (it.text || '').trim();
   $('#o-detail').innerHTML = `
     <div class="hero"><span class="tag ${it.stale ? 'old' : isCar ? 'car' : 'pas'}">${it.stale ? '🕓 Ездит по этому маршруту' : isCar ? '🚗 Свободная машина' : '🙋 Ищет машину'}</span>

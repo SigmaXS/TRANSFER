@@ -129,6 +129,47 @@ def feed_key(post: dict, r: int, now: float):
     return group, day, bucket, t, r
 
 
+def _words(text: str | None) -> set[str]:
+    import re
+    from .places import normalize
+    return {w for w in re.findall(r"\w{3,}", normalize(text or ""))}
+
+
+def _same_request(a: dict, b: dict) -> bool:
+    """Один и тот же человек написал почти то же самое (обычно в разные группы)."""
+    if (a["kind"], a.get("from_place"), a.get("to_place")) != (b["kind"], b.get("from_place"), b.get("to_place")):
+        return False
+    if abs((a.get("ts") or 0) - (b.get("ts") or 0)) > 12 * 3600 or abs(a["trip_at"] - b["trip_at"]) > 3 * 3600:
+        return False
+    pa, pb = a.get("_phone"), b.get("_phone")
+    if pa and pb:
+        return pa == pb                     # один номер и тот же маршрут — один человек
+    wa, wb = _words(a.get("text")), _words(b.get("text"))
+    if not wa or not wb:
+        return False
+    small = min(len(wa), len(wb))
+    return len(wa & wb) >= max(3, 0.8 * small)   # текст почти совпадает («Сергей» в начале не мешает)
+
+
+def merge_duplicates(posts: list[dict], phone_of) -> list[dict]:
+    """Склеивает дубли: остаётся одна заявка (с телефоном, если есть), в ней "also" — другие группы."""
+    for p in posts:
+        p["_phone"] = phone_of(p)
+    out: list[dict] = []
+    for p in posts:
+        twin = next((q for q in out if _same_request(q, p)), None)
+        if twin is None:
+            out.append(p)
+            continue
+        keep, drop = (p, twin) if (p["_phone"] and not twin["_phone"]) else (twin, p)
+        keep["also"] = list(dict.fromkeys((keep.get("also") or []) + (drop.get("also") or [])
+                                          + [drop.get("chat") or "бот"]))
+        keep["also"] = [c for c in keep["also"] if c != keep.get("chat")]
+        if keep is p:
+            out[out.index(twin)] = p
+    return out
+
+
 def matches(f: Filter, p: Parsed) -> bool:
     if not p.places:
         return False

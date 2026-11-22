@@ -15,7 +15,7 @@ import time
 from aiohttp import web
 
 from .db import RidesDB
-from .filters import ROUTE, Filter, feed_key, matches, rank
+from .filters import ROUTE, Filter, feed_key, matches, merge_duplicates, rank
 from .parsing import DRIVER, PASSENGER
 from .places import PLACES, POPULAR, RO_NAMES, resolve_place
 from .posts import post_to_parsed, viber_group_link
@@ -79,6 +79,7 @@ def _item(p: dict) -> dict:
         "group_kind": ("site" if site else "telegram") if p.get("link")
         else ("viber" if viber_group_link(p.get("chat")) else None),
         "is_carrier": bool(p.get("is_ad")),
+        "also": list(p.get("also") or []),   # та же заявка ещё в этих группах
     }
 
 
@@ -109,6 +110,7 @@ def make_api(app: web.Application, db: RidesDB) -> None:
         if f is not None and f.from_place and f.to_place:
             ranked = [(r, p) for r, p in ranked if r not in (2, 3)]
         posts = [p for r, p in sorted(ranked, key=lambda x: feed_key(x[1], x[0], now))]
+        posts = merge_duplicates(posts, _phone)
         try:
             offset = max(0, int(q.get("offset", 0)))
             limit = min(50, max(1, int(q.get("limit", 20))))
