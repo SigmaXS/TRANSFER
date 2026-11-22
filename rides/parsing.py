@@ -171,6 +171,22 @@ def _relative(norm: str) -> int | None:
     return mins if 0 < mins <= 12 * 60 else None
 
 
+def _is_date_pair(norm: str, m) -> bool:
+    """«21.11-23.11»: обе половины с одинаковым «месяцем», и это текущий или следующий месяц.
+    Тогда это даты. «17.00-18.00» и «17.10-18.10» в ноябре — время."""
+    mm = int(m.group(2))
+    if not 1 <= mm <= 12:
+        return False
+    from datetime import datetime
+    from .timeparse import TZ
+    cur = datetime.now(TZ).month
+    if mm not in (cur, cur % 12 + 1):
+        return False
+    after = re.match(r"\s*[-–—]\s*\d{1,2}\.(\d{2})(?![\d:])", norm[m.end():])
+    before = re.search(r"(?<![\d.])\d{1,2}\.(\d{2})\s*[-–—]\s*$", norm[:m.start()])
+    return bool((after and int(after.group(1)) == mm) or (before and int(before.group(1)) == mm))
+
+
 def _when(norm: str, p: Parsed):
     for word, label in _WHEN_WORDS.items():
         if re.search(r"(?<!\w)" + word + r"(?!\w)", norm):
@@ -182,9 +198,8 @@ def _when(norm: str, p: Parsed):
         before = _last_words(norm, m.start(), 1)
         if sep == "." and re.match(r"\s*(?:на|по|до)\s+\d{1,2}\.\d{1,2}(?![\d:])", norm[m.end():]):
             continue  # «с 21.11 на 22.11» — это даты, а не время
-        dr = re.match(r"\s*[-–—]\s*\d{1,2}\.(\d{2})(?![\d:])", norm[m.end():])
-        if sep == "." and dr and dr.group(1) == m.group(2) and 1 <= int(m.group(2)) <= 12:
-            continue  # «21.11-23.11» — даты (одинаковый «месяц»), а «17.00-18.00» — время
+        if sep == "." and _is_date_pair(norm, m):
+            continue  # «21.11-23.11» — даты, а «17.00-18.00» — время
         rng = re.match(r"\s*[-–—]\s*\d{1,2}[:.]\d{2}", norm[m.end():]) or re.search(r"\d[:.]\d{2}\s*[-–—]\s*$", norm[:m.start()])
         if sep == ":" or rng or (before and before[0] in {"в", "la", "к", "ora", "примерно", "около", "после", "с", "до",
                                                           "от", "о", "выезд", "выезжаю", "отправление"}):
@@ -220,6 +235,8 @@ def _when(norm: str, p: Parsed):
             continue
         if p.time and m.group(0).replace(".", ":") == p.time.zfill(5):
             continue
+        if re.search(r"\d[:.]\d{2}\s*[-–—]\s*$", norm[:m.start()]) and not _is_date_pair(norm, m):
+            continue  # вторая половина «17.10-18.10» — конец промежутка времени, не дата
         before = _last_words(norm, m.start(), 1)
         if 1 <= day <= 31 and 1 <= month <= 12 and not (before and before[0] in {"в", "la", "к"}):
             p.date = f"{day:02d}.{month:02d}"
