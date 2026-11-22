@@ -23,7 +23,27 @@ def _gone(d: date) -> tuple[float, float, bool]:
 
 
 def trip_window(when: str | None, date_str: str | None, time_str: str | None,
-                posted: datetime, in_min: int | None = None) -> tuple[float, float, bool]:
+                posted: datetime, in_min: int | None = None,
+                date_to: str | None = None) -> tuple[float, float, bool]:
+    """Как _trip_window, плюс диапазон дат «с 21.11 на 22.11»: показываем до 14:00 второй даты
+    (не дольше 3 дней после первой)."""
+    trip, expires, has_time = _trip_window(when, date_str, time_str, posted, in_min)
+    if date_to and expires > trip:   # у «ушедших» заявок (_gone) expires == trip — их не продлеваем
+        try:
+            d, m = (int(x) for x in date_to.split("."))
+            start = datetime.fromtimestamp(trip, TZ).date()
+            end = date(start.year, m, d)
+            if end < start:
+                end = date(start.year + 1, m, d)
+            if timedelta(0) < end - start <= timedelta(days=3):
+                expires = max(expires, datetime.combine(end, DAY_ONLY_UNTIL, TZ).timestamp())
+        except ValueError:
+            pass
+    return trip, expires, has_time
+
+
+def _trip_window(when: str | None, date_str: str | None, time_str: str | None,
+                 posted: datetime, in_min: int | None = None) -> tuple[float, float, bool]:
     """(время поездки, до какого момента показывать, известно ли точное время) — в unix-секундах.
 
     «на 19 часов», написанное в 15:00, будет видно до 20:00. Написанное вчера «завтра в 7:00» —
