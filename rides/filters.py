@@ -3,16 +3,17 @@ import os
 from dataclasses import dataclass
 
 from .parsing import Parsed
-from .places import EU, MD, PMR, UA, direction_label, distance_km, region_of
+from .places import EU, MD, PMR, RU, UA, direction_label, distance_km, region_of
 
 ALL, MOLDOVA, PMR_ONLY, UKRAINE, EUROPE, ROUTE = "all", "md", "pmr", "ua", "eu", "route"
 
 NEARBY_KM = float(os.environ.get("RIDES_NEARBY_KM", "25"))
 
-# В маршруте вместо города можно указать целый регион: "@pmr", "@md", "@ua", "@eu"
-REGION_SPECS = {"@pmr": PMR, "@md": MD, "@ua": UA, "@eu": EU}
-REGION_TO_LABEL = {"@pmr": "в ПМР", "@md": "по Молдове", "@ua": "в Украину", "@eu": "в Европу"}
-REGION_FROM_LABEL = {"@pmr": "из ПМР", "@md": "из Молдовы", "@ua": "из Украины", "@eu": "из Европы"}
+# В маршруте вместо города можно указать целый регион: "@pmr", "@md", "@ua", "@eu", "@ru"
+REGION_SPECS = {"@pmr": PMR, "@md": MD, "@ua": UA, "@eu": EU, "@ru": RU}
+REGION_TO_LABEL = {"@pmr": "в ПМР", "@md": "по Молдове", "@ua": "в Украину", "@eu": "в Европу", "@ru": "в Россию"}
+REGION_FROM_LABEL = {"@pmr": "из ПМР", "@md": "из Молдовы", "@ua": "из Украины", "@eu": "из Европы",
+                     "@ru": "из России"}
 
 
 @dataclass

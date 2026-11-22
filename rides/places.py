@@ -10,8 +10,8 @@
 import re
 import unicodedata
 
-MD, PMR, UA, EU = "md", "pmr", "ua", "eu"
-REGION_NAMES = {MD: "Молдова", PMR: "ПМР", UA: "Украина", EU: "Европа"}
+MD, PMR, UA, EU, RU = "md", "pmr", "ua", "eu", "ru"
+REGION_NAMES = {MD: "Молдова", PMR: "ПМР", UA: "Украина", EU: "Европа", RU: "Россия"}
 
 PLACES: dict[str, tuple[str, list[str]]] = {
     # --- Приднестровье ---
@@ -153,6 +153,13 @@ PLACES: dict[str, tuple[str, list[str]]] = {
     "Латвия": (EU, ["латви", "latvi", "letoni", "=рига", "=риги", "=ригу", "=риге", "=riga"]),
     "Литва": (EU, ["=литва", "=литву", "=литвы", "=литве", "lituani", "lithuan", "вильнюс", "vilnius"]),
     "Эстония": (EU, ["эстони", "estoni", "таллин", "tallin"]),
+    # --- Россия ---
+    "Россия": (RU, ["росси", "=рф", "rusia", "russia"]),
+    "Москва": (RU, ["москв", "moscov", "moskv", "moscow"]),
+    "Санкт-Петербург": (RU, ["петербург", "=питер", "=питера", "=питере", "=спб", "petersburg"]),
+    "Краснодар": (RU, ["краснодар", "krasnodar"]),
+    "Ростов-на-Дону": (RU, ["ростов", "rostov"]),
+    "Воронеж": (RU, ["воронеж", "voronej", "voronezh"]),
 }
 
 
@@ -343,7 +350,7 @@ COORDS: dict[str, tuple[float, float]] = {
 }
 
 
-_REGION_FROM = {MD: "Молдова", PMR: "ПМР", UA: "Украина", EU: "Европа"}
+_REGION_FROM = REGION_NAMES
 
 
 def direction_label(frm: str | None, to: str | None) -> str | None:
@@ -352,12 +359,12 @@ def direction_label(frm: str | None, to: str | None) -> str | None:
     a, b = region_of(frm), region_of(to)
     if a and b:
         if a == b:
-            return {MD: "по Молдове", PMR: "по ПМР", UA: "по Украине", EU: "по Европе"}[a]
+            return {MD: "по Молдове", PMR: "по ПМР", UA: "по Украине", EU: "по Европе", RU: "по России"}[a]
         return f"{_REGION_FROM[a]} → {_REGION_FROM[b]}"
     if b:
-        return {MD: "в Молдову", PMR: "в ПМР", UA: "в Украину", EU: "в Европу"}[b]
+        return {MD: "в Молдову", PMR: "в ПМР", UA: "в Украину", EU: "в Европу", RU: "в Россию"}[b]
     if a:
-        return {MD: "из Молдовы", PMR: "из ПМР", UA: "из Украины", EU: "из Европы"}[a]
+        return {MD: "из Молдовы", PMR: "из ПМР", UA: "из Украины", EU: "из Европы", RU: "из России"}[a]
     return None
 
 
