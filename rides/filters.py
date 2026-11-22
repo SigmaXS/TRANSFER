@@ -139,9 +139,11 @@ def _same_request(a: dict, b: dict) -> bool:
     """Один и тот же человек написал почти то же самое (обычно в разные группы)."""
     if (a["kind"], a.get("from_place"), a.get("to_place")) != (b["kind"], b.get("from_place"), b.get("to_place")):
         return False
+    pa, pb = a.get("_phone"), b.get("_phone")
+    if pa and pb and pa == pb and abs(a["trip_at"] - b["trip_at"]) <= 3600:
+        return True     # тот же номер, маршрут и время выезда — одна поездка, даже если писал вчера и сегодня
     if abs((a.get("ts") or 0) - (b.get("ts") or 0)) > 12 * 3600 or abs(a["trip_at"] - b["trip_at"]) > 3 * 3600:
         return False
-    pa, pb = a.get("_phone"), b.get("_phone")
     if pa and pb:
         return pa == pb                     # один номер и тот же маршрут — один человек
     wa, wb = _words(a.get("text")), _words(b.get("text"))
@@ -153,8 +155,10 @@ def _same_request(a: dict, b: dict) -> bool:
 
 def merge_duplicates(posts: list[dict], phone_of) -> list[dict]:
     """Склеивает дубли: остаётся одна заявка (с телефоном, если есть), в ней "also" — другие группы."""
-    for p in posts:
-        p["_phone"] = phone_of(p)
+    import re
+    for p in posts:   # номер без форматирования: 068106532, +37368106532 и 68106532 — один
+        d = re.sub(r"\D", "", phone_of(p) or "")
+        p["_phone"] = d[-8:] if len(d) >= 7 else None
     out: list[dict] = []
     for p in posts:
         twin = next((q for q in out if _same_request(q, p)), None)
