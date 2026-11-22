@@ -194,6 +194,10 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         day = q.get("day", "all")
         base = [p for p in await db.live_posts(kind, limit=500)
                 if not is_carrier(p) and (f is None or matches(f, post_to_parsed(p)))]
+        if f is not None and f.from_place and f.to_place:
+            # Обратное направление в списке не показываем — и в счётчиках чипов не считаем,
+            # иначе «Все дни 11», а в списке 2
+            base = [p for p in base if rank(f, post_to_parsed(p)) not in (2, 3)]
         # Сколько поездок в каждый день — для чипов «Сегодня 12 · Завтра 31»
         today = datetime.now(TZ).date()
         counts = {"all": len(base)}
@@ -204,8 +208,6 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         posts = [p for p in base if _day_ok(p, day)]
         if f is not None:
             ranked = [(rank(f, post_to_parsed(p)), p) for p in posts]
-            if f.from_place and f.to_place:
-                ranked = [(r, p) for r, p in ranked if r not in (2, 3)]
             posts = [p for _, p in sorted(ranked, key=lambda x: x[0])]
         items = [_card(p) for p in posts]
         for it, p in zip(items, posts):
