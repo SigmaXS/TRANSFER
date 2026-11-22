@@ -179,6 +179,8 @@ def _when(norm: str, p: Parsed):
     for m in _TIME_RE.finditer(norm):
         sep = norm[m.start(2) - 1]
         before = _last_words(norm, m.start(), 1)
+        if sep == "." and re.match(r"\s*(?:на|по|до)\s+\d{1,2}\.\d{1,2}(?![\d:])", norm[m.end():]):
+            continue  # «с 21.11 на 22.11» — это даты, а не время
         rng = re.match(r"\s*[-–—]\s*\d{1,2}[:.]\d{2}", norm[m.end():]) or re.search(r"\d[:.]\d{2}\s*[-–—]\s*$", norm[:m.start()])
         if sep == ":" or rng or (before and before[0] in {"в", "la", "к", "ora", "примерно", "около", "после", "с", "до",
                                                           "от", "о", "выезд", "выезжаю", "отправление"}):
