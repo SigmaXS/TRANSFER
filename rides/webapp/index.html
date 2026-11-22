@@ -42,6 +42,21 @@ a{color:inherit;text-decoration:none}
 .card:active{transform:scale(.985);border-color:var(--stroke,#35516A)}
 .more{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:12.5px;color:var(--acc);font-weight:600}
 .more span{color:var(--mut);font-weight:500;display:flex;align-items:center;gap:10px}
+/* обучение «палец»: подсветка кнопки, палец нажимает, подсказка рядом */
+#tour{position:fixed;inset:0;z-index:9000;display:none}
+#tour.on{display:block}
+#tour .hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(4,8,16,.78);transition:all .4s cubic-bezier(.3,.8,.3,1);pointer-events:none;outline:2px solid var(--acc);outline-offset:2px}
+#tour .finger{position:fixed;font-size:40px;line-height:1;transition:left .5s cubic-bezier(.3,.8,.3,1),top .5s cubic-bezier(.3,.8,.3,1);pointer-events:none;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6));animation:tap 1.2s ease-in-out infinite .5s}
+@keyframes tap{0%,55%,100%{transform:translate(0,0) scale(1)}25%{transform:translate(0,-10px) scale(1.05)}40%{transform:translate(0,2px) scale(.88)}}
+#tour .ring{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid var(--acc);opacity:0;pointer-events:none;animation:ring 1.2s ease-out infinite .5s;transition:left .5s,top .5s}
+@keyframes ring{0%,35%{opacity:0;transform:scale(.4)}42%{opacity:.9}100%{opacity:0;transform:scale(1.6)}}
+#tour .bub{position:fixed;left:14px;right:14px;background:var(--sur2,#1b2433);color:var(--tx,#fff);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;box-shadow:0 10px 30px rgba(0,0,0,.5);transition:top .4s cubic-bezier(.3,.8,.3,1)}
+#tour .bub b{display:block;font-size:15px;margin-bottom:4px}
+#tour .bub p{margin:0;font-size:13.5px;line-height:1.45;color:var(--tx2)}
+#tour .bub .row{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:10px}
+#tour .bub .dots{display:flex;gap:5px}#tour .bub .dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}#tour .bub .dots i.on{background:var(--acc)}
+#tour .bub .skip{background:none;border:0;color:var(--mut);font:inherit;font-size:13px;padding:6px 4px}
+#tour .bub .next{background:var(--acc);color:#111;border:0;border-radius:10px;font:inherit;font-weight:700;font-size:14px;padding:9px 16px}
 .more .rep{background:none;border:1px solid var(--line);color:var(--mut);font:inherit;font-size:11.5px;padding:3px 8px;border-radius:8px}
 .badge{display:inline-block;margin-top:6px;font-size:11.5px;font-weight:600;color:var(--acc);background:var(--accdim);padding:3px 8px;border-radius:8px}.chip i{font-style:normal;opacity:.7;margin-left:4px;font-weight:600}
 .over{transition:transform .2s ease}
@@ -211,6 +226,8 @@ a{color:inherit;text-decoration:none}
   <div id="p-admin"></div>
   <div class="lbl"><span>Начать заново</span></div>
   <div class="grp"><button class="it" id="p-reset"><div class="ic" style="background:var(--danbg)">🔄</div><div class="t"><b>Сбросить всё</b><span>Удалить маршруты уведомлений и выбранный маршрут</span></div><span class="arr">›</span></button></div>
+  <div class="lbl"><span>Подсказки</span></div>
+  <div class="grp"><button class="it" id="p-tour"><div class="ic" style="background:var(--accdim)">👆</div><div class="t"><b>Как пользоваться</b><span>Покажу пальцем, что где — 1 минута</span></div><span class="arr">›</span></button></div>
   <div class="lbl"><span>Как это работает</span></div>
   <div class="card" style="font-size:13px;color:var(--tx2);line-height:1.5">Собираю поездки из групп попутчиков Viber и Telegram. Перевозчиков и рекламу убираю — остаются частные водители и пассажиры. Нашли поездку — звоните напрямую, о цене и месте встречи договаривайтесь с водителем.</div>
 </section>
@@ -1050,6 +1067,62 @@ async function openAdmin() {
   });
 })();
 
+// ---------- обучение: палец показывает, что где ----------
+// Один раз при первом входе; потом — «👤 Профиль → Как пользоваться».
+function tourSteps() {
+  const pas = S.mode === 'driver';   // открыт список свободных машин — значит, человек пассажир
+  const firstCard = $('#list .card:not(.stale)') || $('#list .card');
+  return [
+    { el: $('#seg-mode'), t: '👋 Кто вы сегодня?', p: '«🙋 Ищу машину» — если вы пассажир. «🚗 Ищу пассажиров» — если вы водитель и едете с местами.' },
+    { el: $('[data-pick="from"]').parentElement, t: '🛣 Откуда и куда', p: 'Нажмите и выберите город. Покажу все поездки по маршруту, даже из соседних сёл. ⇅ — поменять местами.' },
+    { el: $('#days'), t: '📅 День поездки', p: 'Сегодня, завтра или любой день. Цифра — сколько поездок в этот день.' },
+    firstCard && { el: firstCard, tap: firstCard.querySelector('[data-act="call"]') || firstCard.querySelector('.more'), t: pas ? '🚗 Свободная машина' : '🙋 Человек ищет машину', p: 'Справа — время выезда. Жмите «📞 Позвонить» и договаривайтесь напрямую. «Подробнее» — весь текст и откуда взято. «⚠️ Не так?» — если не отвечает или ошибка.' },
+    { el: $('#save-route'), t: '⭐ Сохраните маршрут', p: 'Бот сам пришлёт новую поездку в Telegram, как только она появится. Не нужно сидеть и обновлять.', skipIf: () => getComputedStyle($('#save-route')).visibility === 'hidden' },
+    { el: $('#fab'), t: '📢 Не нашли?', p: pas ? 'Разместите заявку «Хочу поехать» — её увидят водители, и она уйдёт в группы.' : 'Разместите «Есть свободная машина» — её увидят пассажиры, и она уйдёт в группы.' },
+    { el: $('#chat-btn'), t: '💬 Общий чат', p: 'Вопросы, пожелания, «кто едет вечером?» — пишите сюда, отвечу.' },
+    { el: $('#nav [data-tab="notify"]'), t: '🔔 Уведомления', p: 'Ваши маршруты и тихие часы — когда присылать без звука.' },
+    { el: $('#nav [data-tab="profile"]'), t: '👤 Профиль', p: 'Имя и телефон один раз — и заявки заполняются сами. Здесь же эта подсказка, если захотите посмотреть снова.' },
+  ].filter(s => s && s.el && !(s.skipIf && s.skipIf()));
+}
+function startTour() {
+  if (S.tab !== 'search') showTab('search');
+  while (S.overlays.length) back();
+  const steps = tourSteps();
+  if (!steps.length) return;
+  let box = $('#tour');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'tour';
+    box.innerHTML = '<div class="hole"></div><div class="ring"></div><div class="finger">👆</div><div class="bub"><b></b><p></p><div class="row"><button class="skip">Пропустить</button><div class="dots"></div><button class="next">Дальше</button></div></div>';
+    document.body.appendChild(box);
+  }
+  let i = 0;
+  const end = () => { box.classList.remove('on'); store.set('tour_done', 1); track('tour_end', { step: i, of: steps.length }) };
+  const show = () => {
+    const s = steps[i];
+    s.el.scrollIntoView({ block: 'center', behavior: 'auto' });   // мгновенно: иначе замер раньше конца прокрутки
+    requestAnimationFrame(() => {
+      const r = s.el.getBoundingClientRect(), pad = 6, H = innerHeight;
+      Object.assign(box.querySelector('.hole').style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+      const tr = (s.tap || s.el).getBoundingClientRect();   // куда «нажимает» палец
+      const cx = tr.left + Math.min(tr.width / 2, 70), cy = tr.top + Math.min(tr.height / 2, 28);
+      Object.assign(box.querySelector('.finger').style, { left: cx - 12 + 'px', top: cy - 6 + 'px' });
+      Object.assign(box.querySelector('.ring').style, { left: cx + 'px', top: cy + 'px' });
+      const bub = box.querySelector('.bub');
+      bub.querySelector('b').textContent = s.t; bub.querySelector('p').textContent = s.p;
+      bub.querySelector('.dots').innerHTML = steps.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+      bub.querySelector('.next').textContent = i === steps.length - 1 ? 'Понятно 👍' : 'Дальше';
+      const below = r.bottom + 50 + bub.offsetHeight < H - 10;   // подсказка под кнопкой, иначе над ней
+      bub.style.top = (below ? r.bottom + 46 : Math.max(10, r.top - bub.offsetHeight - 16)) + 'px';
+      haptic();
+    });
+  };
+  box.querySelector('.next').onclick = e => { e.stopPropagation(); if (++i >= steps.length) end(); else show() };
+  box.querySelector('.skip').onclick = e => { e.stopPropagation(); end() };
+  box.onclick = () => { if (++i >= steps.length) end(); else show() };   // тап в любом месте — дальше
+  box.classList.add('on'); track('tour_start'); show();
+}
+$('#p-tour').onclick = () => { haptic(); startTour() };
+
 // ---------- старт ----------
 async function loadMe() { S.me = await api('me') }
 (async function init() {
@@ -1069,6 +1142,7 @@ async function loadMe() { S.me = await api('me') }
   const pid = new URLSearchParams(location.search).get('p') || ((tg.initDataUnsafe.start_param || '').match(/^p(\d+)$/) || [])[1];
   if (pid) { try { openDetail((await api('post?id=' + pid)).item) } catch {} }
   else if (new URLSearchParams(location.search).get('v') === 'post') openCompose(S.mode === 'driver' ? 'passenger' : 'driver');   // «📢 Хочу поехать» из бота
+  else if (!store.get('tour_done', 0)) setTimeout(() => { if (!S.overlays.length && S.tab === 'search') startTour() }, 1500);   // первый вход — обучение
 })();
 </script>
 </body>
