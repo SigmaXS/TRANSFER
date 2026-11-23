@@ -1,7 +1,9 @@
 """Рассылка нового объявления тем, у кого подходит фильтр."""
 import asyncio
+import html
 import logging
-from datetime import datetime
+import time
+from datetime import datetime, timedelta
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
@@ -53,20 +55,31 @@ def _in_window(post: dict, f) -> bool:
     return a <= n <= b if a <= b else (n >= a or n <= b)
 
 
-def _in_quiet(window: tuple[str, str]) -> bool:
-    """Сейчас внутри тихих часов? Окно может переходить через полночь: 23:00–07:00."""
-    def mins(s):
-        try:
-            h, m = (int(x) for x in s.split(":"))
-            return h * 60 + m
-        except (ValueError, AttributeError):
-            return None
-    a, b = mins(window[0]), mins(window[1])
+def _mins(s):
+    try:
+        h, m = (int(x) for x in s.split(":"))
+        return h * 60 + m
+    except (ValueError, AttributeError):
+        return None
+
+
+def _in_quiet(window: tuple[str, str], at: datetime | None = None) -> bool:
+    """Время внутри окна? Окно может переходить через полночь: 23:00–07:00."""
+    a, b = _mins(window[0]), _mins(window[1])
     if a is None or b is None or a == b:
         return False
-    now = datetime.now(TZ)
-    n = now.hour * 60 + now.minute
+    at = at or datetime.now(TZ)
+    n = at.hour * 60 + at.minute
     return a <= n < b if a < b else (n >= a or n < b)
+
+
+def _window_start(window: tuple[str, str], now: datetime) -> float:
+    """Когда началось текущее окно (now внутри него): сегодня в «с» или вчера, если окно через полночь."""
+    a = _mins(window[0]) or 0
+    start = now.replace(hour=a // 60, minute=a % 60, second=0, microsecond=0)
+    if start > now:
+        start -= timedelta(days=1)
+    return start.timestamp()
 
 
 class Notifier:
@@ -81,9 +94,12 @@ class Notifier:
         parsed = post_to_parsed(post)
         text = format_post(post)
         quiet = {uid for uid, w in (await self.db.quiet_users()).items() if _in_quiet(w)}
+        # «Только в своё время»: вне окон не шлём — придёт сводкой в начале следующего окна
+        waiting = {uid for uid, (ws, _) in (await self.db.window_users()).items()
+                   if not any(_in_quiet(w) for w in ws)}
         sent = 0
         for user, filters in await self.db.recipients(want=post["kind"]):
-            if user.user_id == post.get("author_id"):
+            if user.user_id == post.get("author_id") or user.user_id in waiting:
                 continue
             hit = next((f for f in filters if matches(f, parsed) and _in_window(post, f)), None)
             if hit is None:
@@ -111,3 +127,78 @@ class Notifier:
             except Exception:  # noqa: BLE001
                 pass
         return sent
+
+    async def window_digests(self) -> None:
+        """Раз в минуту: у кого началось окно «присылать в своё время» — одна сводка того,
+        что пришло вне окон и ещё актуально (уехавших не показываем)."""
+        while True:
+            await asyncio.sleep(60)
+            try:
+                await self._window_round()
+            except Exception as e:  # noqa: BLE001
+                log.warning("Сводка по окнам: %s", e)
+
+    async def _window_round(self):
+        users = await self.db.window_users()
+        now = datetime.now(TZ)
+        due = {}
+        for uid, (ws, last) in users.items():
+            cur = next((w for w in ws if _in_quiet(w, now)), None)
+            if cur and last < _window_start(cur, now):
+                due[uid] = (ws, last)
+        if not due:
+            return
+        quiet = {uid for uid, w in (await self.db.quiet_users()).items() if _in_quiet(w)}
+        live = {k: await self.db.live_posts(k, 1000) for k in ("passenger", "driver")}
+        targets = {k: {u.user_id: fs for u, fs in await self.db.recipients(want=k) if u.user_id in due} for k in live}
+        for uid, (ws, last) in due.items():
+            since = max(last, time.time() - 86400)
+            hits = []
+            for k, posts in live.items():
+                filters = targets[k].get(uid)
+                if not filters:
+                    continue
+                for p in posts:
+                    if (p.get("ts") or 0) <= since or p.get("author_id") == uid or is_carrier(p):
+                        continue
+                    if any(_in_quiet(w, datetime.fromtimestamp(p["ts"], TZ)) for w in ws):
+                        continue   # пришло в окне — уже отправлено сразу
+                    parsed = post_to_parsed(p)
+                    if any(matches(f, parsed) and _in_window(p, f) for f in filters):
+                        hits.append(p)
+            await self.db.set_windows_sent(uid, time.time())
+            if hits:
+                await self._send_digest(uid, hits, uid in quiet)
+
+    async def _send_digest(self, uid: int, posts: list[dict], silent: bool):
+        from .api import _phone
+        from .filters import merge_duplicates
+        from .posts import trip_label
+        posts = merge_duplicates(sorted(posts, key=lambda p: p["trip_at"]), _phone)
+        lines = [f"🕐 <b>Пока вас не было — {len(posts)} {_plural(len(posts))} по вашим маршрутам</b>", ""]
+        for p in posts[:15]:
+            route = " → ".join(x for x in (p.get("from_place"), p.get("to_place")) if x) or "маршрут не указан"
+            who = "🚗" if p["kind"] == "driver" else "🙋"
+            when = trip_label(p["trip_at"], p["has_time"], p.get("when_label"))
+            phone = _phone(p)
+            lines.append(f"{who} {html.escape(when)} · <b>{html.escape(route)}</b>"
+                         + (f" · <code>{html.escape(phone)}</code>" if phone else ""))
+        if len(posts) > 15:
+            lines.append(f"…и ещё {len(posts) - 15}")
+        kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🔎 Открыть все",
+                                                                         web_app=WebAppInfo(url=WEBAPP_URL))]])
+        try:
+            await self.bot.send_message(uid, "\n".join(lines), reply_markup=kb, parse_mode="HTML",
+                                        disable_web_page_preview=True, disable_notification=silent)
+        except TelegramForbiddenError:
+            await self.db.set_active(uid, False)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Сводка %s: %s", uid, e)
+
+
+def _plural(n: int) -> str:
+    if n % 10 == 1 and n % 100 != 11:
+        return "поездка"
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return "поездки"
+    return "поездок"

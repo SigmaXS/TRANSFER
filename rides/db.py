@@ -47,6 +47,9 @@ ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS quiet BOOLEAN DEFAULT FALSE;
 ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS quiet_from TEXT DEFAULT '23:00';
 ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS quiet_to TEXT DEFAULT '07:00';
 ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS profile JSONB;
+-- Когда присылать: до двух окон «06:00-09:00,17:00-21:00»; NULL — сразу. windows_sent — когда была сводка
+ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS windows TEXT;
+ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS windows_sent DOUBLE PRECISION DEFAULT 0;
 ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS profile_at DOUBLE PRECISION;
 
 -- Что делают люди в боте и Mini App: открыл, искал, разместил, позвонил… — для админ-панели
@@ -163,6 +166,16 @@ def want_for(role: str | None) -> str:
     return "driver" if role == PASSENGER_ROLE else "passenger"
 
 
+def parse_windows(s: str | None) -> list[tuple[str, str]]:
+    """«06:00-09:00,17:00-21:00» → [('06:00', '09:00'), ('17:00', '21:00')]."""
+    out = []
+    for part in (s or "").split(","):
+        a, _, b = part.strip().partition("-")
+        if a and b:
+            out.append((a, b))
+    return out
+
+
 def _user(r) -> RideUser:
     return RideUser(r["user_id"], r["active"], r["role"], r["trial_until"], r["paid_until"])
 
@@ -257,6 +270,21 @@ class RidesDB:
 
     async def set_quiet_hours(self, user_id: int, frm: str, to: str):
         await self.pool.execute("UPDATE ride_users SET quiet_from=$2, quiet_to=$3 WHERE user_id=$1", user_id, frm, to)
+
+    async def set_windows(self, user_id: int, windows: list[tuple[str, str]]):
+        """Окна, когда присылать уведомления; пустой список — сразу. Сводка — только за то, что придёт после."""
+        val = ",".join(f"{a}-{b}" for a, b in windows) or None
+        await self.pool.execute("UPDATE ride_users SET windows=$2, windows_sent=$3 WHERE user_id=$1",
+                                user_id, val, time.time())
+
+    async def window_users(self) -> dict[int, tuple[list[tuple[str, str]], float]]:
+        """Кто присылает только в своё время: user_id → ([(с, до), …], когда была последняя сводка)."""
+        rows = await self.pool.fetch("SELECT user_id, windows, windows_sent FROM ride_users"
+                                     " WHERE active AND windows IS NOT NULL AND windows <> ''")
+        return {r["user_id"]: (parse_windows(r["windows"]), r["windows_sent"] or 0) for r in rows}
+
+    async def set_windows_sent(self, user_id: int, ts: float):
+        await self.pool.execute("UPDATE ride_users SET windows_sent=$2 WHERE user_id=$1", user_id, ts)
 
     async def set_profile(self, user_id: int, profile: dict):
         await self.pool.execute("UPDATE ride_users SET profile=$2::jsonb, profile_at=$3 WHERE user_id=$1",

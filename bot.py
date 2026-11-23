@@ -94,7 +94,7 @@ async def main():
     await setup_profile(bot)
 
     await run_server(rides_db, notifier)  # приём заявок с телефона (Viber)
-    tasks = [dp.start_polling(bot), poll_sites(rides_db), daily_digest(bot, rides_db)]
+    tasks = [dp.start_polling(bot), poll_sites(rides_db), daily_digest(bot, rides_db), notifier.window_digests()]
     if watcher:
         tasks.append(client.run_until_disconnected())
     await asyncio.gather(*tasks)

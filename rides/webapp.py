@@ -19,7 +19,7 @@ from aiohttp import web
 
 from .api import _item, _phone, _spec
 from .carrier import is_carrier
-from .db import DRIVER_ROLE, PASSENGER_ROLE, RidesDB
+from .db import DRIVER_ROLE, PASSENGER_ROLE, RidesDB, parse_windows
 from .filters import ROUTE, Filter, feed_key, matches, merge_duplicates, rank
 from .parsing import DRIVER, PASSENGER
 from .places import PLACES, POPULAR, RO_NAMES, resolve_place
@@ -202,6 +202,7 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
             "has_access": u.has_access(), "access_until": u.access_until(), "active": u.active,
             "quiet": bool(row.get("quiet")), "quiet_from": row.get("quiet_from") or "23:00",
             "quiet_to": row.get("quiet_to") or "07:00",
+            "windows": [list(w) for w in parse_windows(row.get("windows"))],
             "profile": (json.loads(row["profile"]) if isinstance(row.get("profile"), str) else row.get("profile")) or {},
             "payment_text": PAYMENT_TEXT, "filters": filters,
             "groups": _groups(), "bot": BOT_USERNAME, "channel": CHANNEL or None,
@@ -315,6 +316,11 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         hm = re.compile(r"([01]?\d|2[0-3]):[0-5]\d")
         if hm.fullmatch(str(b.get("quiet_from", ""))) and hm.fullmatch(str(b.get("quiet_to", ""))):
             await db.set_quiet_hours(user["id"], b["quiet_from"], b["quiet_to"])
+        if isinstance(b.get("windows"), list):   # до двух окон «когда присылать»; [] — сразу
+            ws = [(str(w[0]), str(w[1])) for w in b["windows"][:2]
+                  if isinstance(w, list) and len(w) == 2 and hm.fullmatch(str(w[0])) and hm.fullmatch(str(w[1]))
+                  and str(w[0]) != str(w[1])]
+            await db.set_windows(user["id"], ws)
         return web.json_response({"ok": True})
 
     async def publish(request):
