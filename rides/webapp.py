@@ -398,6 +398,7 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
             await db.delete_filter(user["id"], r["id"])
         await db.set_active(user["id"], True)
         await db.set_quiet(user["id"], False)
+        await db.set_windows(user["id"], [])
         return web.json_response({"ok": True})
 
     async def profile(request):
