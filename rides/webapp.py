@@ -163,6 +163,111 @@ CLIENT_EVENTS = {"call", "viber", "write", "message", "group", "share_viber", "s
                  "whatsapp", "tgphone"}
 
 
+async def publish_post(db: RidesDB, notifier, user: dict, b: dict) -> tuple[dict, int]:
+    """Разместить заявку от имени человека (Mini App и авторазмещение). ValueError — понятная ошибка."""
+    kind = DRIVER if b.get("kind") == DRIVER else PASSENGER
+    frm = resolve_place(b.get("from") or "") or (b.get("from") or "").strip()
+    to = resolve_place(b.get("to") or "") or (b.get("to") or "").strip()
+    if not frm or not to:
+        raise ValueError("Укажите откуда и куда")
+    if len(await db.my_posts(user["id"])) >= MAX_ACTIVE_POSTS:
+        raise ValueError(f"Не больше {MAX_ACTIVE_POSTS} активных объявлений")
+    day = b.get("day") or "today"
+    when, date_str = {"today": ("сегодня", None), "tomorrow": ("завтра", None)}.get(day, (None, None))
+    if when is None and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        date_str = f"{int(day[8:10])}.{int(day[5:7])}"
+    t = (b.get("time") or "").strip()
+    time_str = t if re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", t) else None
+    try:
+        count = max(1, min(8, int(b.get("count") or 1)))
+    except ValueError:
+        count = 1
+    phone = re.sub(r"[^\d+ ]", "", b.get("phone") or "").strip()[:20] or None
+    comment = (b.get("comment") or "").strip()[:300] or None
+    name = " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x)
+    post = await db.save_post(post_from_bot(
+        kind=kind, from_place=frm, to_place=to, when=when, date=date_str, time_str=time_str, count=count,
+        comment=comment, user_id=user["id"], username=user.get("username"), name=name, phone=phone))
+    pretty = (b.get("text") or "").strip()[:1500]
+    if pretty:
+        await db.pool.execute("UPDATE ride_posts SET text=$2 WHERE id=$1", post["id"], pretty)
+        post["text"] = pretty
+    sent = await notifier.dispatch(post)
+    try:
+        await db.log_event(user["id"], "publish", {"kind": kind, "from": frm, "to": to, "sent": sent,
+                                                   "auto": bool(b.get("auto"))})
+    except Exception:  # noqa: BLE001
+        pass
+    if CHANNEL:
+        try:
+            await notifier.bot.send_message(CHANNEL, format_post(post), parse_mode="HTML",
+                                            disable_web_page_preview=True)
+        except Exception as e:  # noqa: BLE001
+            log_.warning("Канал %s: %s", CHANNEL, e)
+    # Автор сам получит встречные объявления по этому маршруту
+    want = DRIVER if kind == PASSENGER else PASSENGER
+    if not any(r["want"] == want and r["from_place"] == frm and r["to_place"] == to
+               for r in await db.filter_rows(user["id"])):
+        await db.add_filter(user["id"], Filter(ROUTE, frm, to, both_ways=False), want)
+    return post, sent
+
+
+_DATE_IN_TEXT = re.compile(r"^((?:🚗 ЕДУ|🙋 ИЩУ МАШИНУ) )(?:СЕГОДНЯ|ЗАВТРА|В [А-Я]{2}) \d{1,2}\.\d{2}", re.M)
+
+
+def _redate(text: str | None, now: datetime) -> str:
+    """«🚗 ЕДУ ЗАВТРА 23.11» → «🚗 ЕДУ СЕГОДНЯ 24.11» для авторазмещения."""
+    return _DATE_IN_TEXT.sub(lambda m: f"{m.group(1)}СЕГОДНЯ {now:%d.%m}", text or "")
+
+
+async def autopost_loop(db: RidesDB, notifier) -> None:
+    """Раз в минуту: чьё авторазмещение наступило (время и день недели) — разместить заявку на сегодня
+    и написать человеку с кнопкой «Сегодня не еду»."""
+    import asyncio
+    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+    from .posts import WEBAPP_URL
+    while True:
+        await asyncio.sleep(60)
+        try:
+            now = datetime.now(TZ)
+            today, hm = now.date().isoformat(), now.strftime("%H:%M")
+            for a in await db.all_autoposts():
+                if a["last_date"] == today or str(now.isoweekday()) not in (a["days"] or "") or hm < (a["at"] or "99"):
+                    continue
+                start = datetime.combine(now.date(), datetime.strptime(a["at"], "%H:%M").time(), TZ)
+                if now - start > timedelta(hours=2):   # сервер лежал — поздно размещать на сегодня
+                    await db.autopost_done(a["id"], today, None)
+                    continue
+                d = a["data"] or {}
+                user = {"id": a["user_id"], "first_name": d.get("name") or "", "username": d.get("username")}
+                try:
+                    post, sent = await publish_post(db, notifier, user, {**d, "day": "today", "auto": True,
+                                                                         "text": _redate(d.get("text"), now)})
+                except ValueError as e:
+                    await db.autopost_done(a["id"], today, None)
+                    log_.info("Авторазмещение %s: %s", a["id"], e)
+                    continue
+                await db.autopost_done(a["id"], today, post["id"])
+                route = f"{post['from_place']} → {post['to_place']}"
+                when = f"сегодня в {d['time']}" if d.get("time") else "сегодня"
+                kb = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🙅 Сегодня не еду", callback_data=f"auto:skip:{post['id']}")],
+                    [InlineKeyboardButton(text="🚕 Открыть", web_app=WebAppInfo(url=WEBAPP_URL))]])
+                try:
+                    await notifier.bot.send_message(
+                        a["user_id"], f"🔁 <b>Заявка размещена автоматически</b>\n{html.escape(route)} · {when}"
+                        + (f"\nУже отправлено: {sent}" if sent else "")
+                        + "\n\nНе едете сегодня — нажмите «Сегодня не еду», заявка снимется.",
+                        parse_mode="HTML", reply_markup=kb)
+                except Exception as e:  # noqa: BLE001
+                    log_.warning("Авторазмещение %s: %s", a["user_id"], e)
+        except Exception as e:  # noqa: BLE001
+            log_.warning("Авторазмещение: %s", e)
+
+
+WATCHER = None   # читатель Telegram-групп (bot.py ставит) — для экрана «Источники»
+
+
 def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
     async def log(user_id, type_, data=None):
         try:
@@ -207,6 +312,7 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
             "payment_text": PAYMENT_TEXT, "filters": filters,
             "groups": _groups(), "bot": BOT_USERNAME, "channel": CHANNEL or None,
             "is_admin": user["id"] in ADMIN_IDS,
+            "can_write": await db.can_write(user["id"]),
         })
 
     async def places(_request):
@@ -311,6 +417,8 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         b = await body(request)
         if "active" in b:
             await db.set_active(user["id"], bool(b["active"]))
+        if b.get("write_ok"):   # разрешил боту писать (кнопка «Разрешить» в Mini App)
+            await db.set_write_ok(user["id"])
         if "quiet" in b:
             await db.set_quiet(user["id"], bool(b["quiet"]))
         hm = re.compile(r"([01]?\d|2[0-3]):[0-5]\d")
@@ -325,48 +433,10 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
 
     async def publish(request):
         user = await auth(request)
-        b = await body(request)
-        kind = DRIVER if b.get("kind") == DRIVER else PASSENGER
-        frm = resolve_place(b.get("from") or "") or (b.get("from") or "").strip()
-        to = resolve_place(b.get("to") or "") or (b.get("to") or "").strip()
-        if not frm or not to:
-            return web.json_response({"ok": False, "error": "Укажите откуда и куда"}, status=400)
-        if len(await db.my_posts(user["id"])) >= MAX_ACTIVE_POSTS:
-            return web.json_response({"ok": False, "error": f"Не больше {MAX_ACTIVE_POSTS} активных объявлений"},
-                                     status=400)
-        day = b.get("day") or "today"
-        when, date_str = {"today": ("сегодня", None), "tomorrow": ("завтра", None)}.get(day, (None, None))
-        if when is None and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
-            date_str = f"{int(day[8:10])}.{int(day[5:7])}"
-        t = (b.get("time") or "").strip()
-        time_str = t if re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", t) else None
         try:
-            count = max(1, min(8, int(b.get("count") or 1)))
-        except ValueError:
-            count = 1
-        phone = re.sub(r"[^\d+ ]", "", b.get("phone") or "").strip()[:20] or None
-        comment = (b.get("comment") or "").strip()[:300] or None
-        name = " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x)
-        post = await db.save_post(post_from_bot(
-            kind=kind, from_place=frm, to_place=to, when=when, date=date_str, time_str=time_str, count=count,
-            comment=comment, user_id=user["id"], username=user.get("username"), name=name, phone=phone))
-        pretty = (b.get("text") or "").strip()[:1500]
-        if pretty:
-            await db.pool.execute("UPDATE ride_posts SET text=$2 WHERE id=$1", post["id"], pretty)
-            post["text"] = pretty
-        sent = await notifier.dispatch(post)
-        await log(user["id"], "publish", {"kind": kind, "from": frm, "to": to, "sent": sent})
-        if CHANNEL:
-            try:
-                await notifier.bot.send_message(CHANNEL, format_post(post), parse_mode="HTML",
-                                                disable_web_page_preview=True)
-            except Exception as e:  # noqa: BLE001
-                log_.warning("Канал %s: %s", CHANNEL, e)
-        # Автор сам получит встречные объявления по этому маршруту
-        want = DRIVER if kind == PASSENGER else PASSENGER
-        if not any(r["want"] == want and r["from_place"] == frm and r["to_place"] == to
-                   for r in await db.filter_rows(user["id"])):
-            await db.add_filter(user["id"], Filter(ROUTE, frm, to, both_ways=False), want)
+            post, sent = await publish_post(db, notifier, user, await body(request))
+        except ValueError as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
         return web.json_response({"ok": True, "sent": sent, "item": _card(post)})
 
     async def event(request):
@@ -415,7 +485,63 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
 
     async def my(request):
         user = await auth(request)
-        return web.json_response({"items": [_card(p) for p in await db.my_posts(user["id"])]})
+        autos = await db.autoposts(user["id"])
+        key = lambda d: (d.get("kind"), d.get("from"), d.get("to"))  # noqa: E731
+        items = []
+        for p in await db.my_posts(user["id"]):
+            it = _card(p)
+            a = next((a for a in autos if p["id"] in (a["post_id"], a["last_post"])
+                      or key(a["data"] or {}) == (p["kind"], p["from_place"], p["to_place"])), None)
+            it["auto"] = a["id"] if a else None
+            items.append(it)
+        return web.json_response({"items": items, "autos": [
+            {"id": a["id"], "post_id": a["post_id"], "at": a["at"], "days": a["days"], "enabled": a["enabled"],
+             "kind": (a["data"] or {}).get("kind"), "from": (a["data"] or {}).get("from"),
+             "to": (a["data"] or {}).get("to"), "time": (a["data"] or {}).get("time")} for a in autos]})
+
+    async def auto(request):
+        """Авторазмещение заявки: каждый выбранный день в выбранное время."""
+        user = await auth(request)
+        if request.method == "DELETE":
+            await db.del_autopost(user["id"], int(request.match_info["id"]))
+            return web.json_response({"ok": True})
+        b = await body(request)
+        at = str(b.get("at") or "")
+        days = "".join(sorted(set(re.sub(r"[^1-7]", "", str(b.get("days") or "")))))
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", at) or not days:
+            return web.json_response({"ok": False, "error": "Укажите время и дни"}, status=400)
+        try:
+            p = await db.get_post(int(b.get("post_id") or 0))
+        except (TypeError, ValueError):
+            p = None
+        if not p or p.get("author_id") != user["id"] or p.get("source") != "bot":
+            return web.json_response({"ok": False, "error": "Заявка не найдена"}, status=404)
+        trip = datetime.fromtimestamp(p["trip_at"], TZ)
+        data = {"kind": p["kind"], "from": p["from_place"], "to": p["to_place"],
+                "time": trip.strftime("%H:%M") if p.get("has_time") else "",
+                "count": p.get("seats") or p.get("people") or 1, "phone": p.get("phone") or "",
+                "comment": p.get("comment") or "", "text": p.get("text") or "",
+                "name": p.get("author_name") or user.get("first_name") or "", "username": user.get("username")}
+        await db.set_autopost(user["id"], p["id"], data, at, days, b.get("enabled", True) is not False)
+        await log(user["id"], "auto", {"at": at, "days": days})
+        return web.json_response({"ok": True})
+
+    async def sources(request):
+        """Админ: какие группы приносят заявки, сколько дублей и рекламы, какие молчат."""
+        user = await auth(request)
+        if user["id"] not in ADMIN_IDS:
+            raise web.HTTPForbidden(text='{"error":"admin only"}', content_type="application/json")
+        days = 7
+        rows = await db.source_stats(days)
+        seen = {r["chat"] for r in rows}
+        silent = []
+        if WATCHER is not None:
+            for cid, e in WATCHER.chats.items():
+                title = getattr(e, "title", "") or str(cid)
+                if title not in seen:
+                    silent.append(title)
+        return web.json_response({"days": days, "reading": len(WATCHER.chats) if WATCHER is not None else None,
+                                  "sources": rows, "silent": silent})
 
     async def close(request):
         user = await auth(request)
@@ -495,14 +621,21 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
     async def chat(request):
         user = await auth(request)
         admin_ids = ADMIN_IDS
-        items = [{"id": m["id"], "ts": m["ts"], "name": m["name"], "text": m["text"],
-                  "own": m["user_id"] == user["id"], "admin": m["user_id"] in admin_ids}
-                 for m in await db.chat_messages()]
+        msgs = await db.chat_messages()
+        by_id = {m["id"]: m for m in msgs}
+        items = []
+        for m in msgs:
+            r = by_id.get(m.get("reply_to"))
+            items.append({"id": m["id"], "ts": m["ts"], "name": m["name"], "text": m["text"],
+                          "own": m["user_id"] == user["id"], "admin": m["user_id"] in admin_ids,
+                          "reply": {"id": r["id"], "name": r["name"], "text": r["text"][:80],
+                                    "me": r["user_id"] == user["id"]} if r else None})
         return web.json_response({"items": items, "can_delete": user["id"] in ADMIN_IDS})
 
     async def chat_post(request):
         user = await auth(request)
-        text = re.sub(r"\s+\n", "\n", str((await body(request)).get("text") or "")).strip()[:500]
+        b = await body(request)
+        text = re.sub(r"\s+\n", "\n", str(b.get("text") or "")).strip()[:500]
         if not text:
             return web.json_response({"ok": False, "error": "Пустое сообщение"}, status=400)
         wait = 60 - (time.time() - await db.chat_last_ts(user["id"]))
@@ -511,16 +644,32 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         name = (user.get("first_name") or "").strip() or (user.get("username") or "Гость")
         if user.get("last_name"):
             name += f" {user['last_name'][:1]}."
-        m = await db.chat_add(user["id"], name[:40], text)
-        await log(user["id"], "chat", {"len": len(text)})
-        if user["id"] not in ADMIN_IDS:   # админу — сразу в Telegram, чтобы не пропустить пожелание
+        try:
+            target = await db.chat_get(int(b.get("reply_to") or 0)) if b.get("reply_to") else None
+        except (TypeError, ValueError):
+            target = None
+        m = await db.chat_add(user["id"], name[:40], text, target["id"] if target else None)
+        await log(user["id"], "chat", {"len": len(text), "reply": bool(target)})
+        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+        from .posts import WEBAPP_URL
+        kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+            text="↩️ Ответить", web_app=WebAppInfo(url=f"{WEBAPP_URL}?v=chat&r={m['id']}"))]])
+        # Кому сказать: тому, кому ответили, и админу (если пишет не админ) — каждому один раз
+        to: dict[int, str] = {}
+        if user["id"] not in ADMIN_IDS:
             for a in ADMIN_IDS:
-                try:
-                    await notifier.bot.send_message(a, f"💬 <b>Чат Попутчиков</b> · {html.escape(name)}:\n"
-                                                       f"{html.escape(text)}", parse_mode="HTML")
-                except Exception:  # noqa: BLE001
-                    pass
-        return web.json_response({"ok": True, "item": {**m, "own": True, "admin": user["id"] in ADMIN_IDS}})
+                to[a] = f"💬 <b>Чат Попутчиков</b> · {html.escape(name)}:\n{html.escape(text)}"
+        if target and target["user_id"] != user["id"]:
+            to[target["user_id"]] = (f"💬 <b>{html.escape(name)} ответил(а) вам в чате Попутчиков</b>\n"
+                                     f"<i>на «{html.escape(target['text'][:60])}»</i>\n\n{html.escape(text)}")
+        for uid, msg_text in to.items():
+            try:
+                await notifier.bot.send_message(uid, msg_text, parse_mode="HTML", reply_markup=kb)
+            except Exception:  # noqa: BLE001
+                pass
+        r = {"id": target["id"], "name": target["name"], "text": target["text"][:80], "me": False} if target else None
+        return web.json_response({"ok": True, "item": {**m, "own": True, "admin": user["id"] in ADMIN_IDS,
+                                                       "reply": r}})
 
     async def chat_del(request):
         user = await auth(request)
@@ -556,3 +705,6 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
     app.router.add_get("/app/api/chat", chat)
     app.router.add_post("/app/api/chat", chat_post)
     app.router.add_route("DELETE", "/app/api/chat/{id:\\d+}", chat_del)
+    app.router.add_post("/app/api/auto", auto)
+    app.router.add_route("DELETE", "/app/api/auto/{id:\\d+}", auto)
+    app.router.add_get("/app/api/admin/sources", sources)

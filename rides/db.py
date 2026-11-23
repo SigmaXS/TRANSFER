@@ -100,6 +100,23 @@ CREATE TABLE IF NOT EXISTS ride_chat (
     deleted BOOLEAN DEFAULT FALSE
 );
 CREATE INDEX IF NOT EXISTS ride_chat_ts ON ride_chat (ts);
+-- Ответ на сообщение: тому, кому ответили, бот присылает уведомление
+ALTER TABLE ride_chat ADD COLUMN IF NOT EXISTS reply_to BIGINT;
+-- Человек разрешил боту писать (кнопка «Открыть» в списке чатов — без /start бот писать не может)
+ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS write_ok BOOLEAN DEFAULT FALSE;
+
+-- Авторазмещение: заявка заново выставляется сама в выбранное время и дни
+CREATE TABLE IF NOT EXISTS ride_autopost (
+    id SERIAL PRIMARY KEY,
+    user_id BIGINT,
+    post_id INT,                 -- с какой заявки сделано (для «Мои»)
+    data JSONB,                  -- что публиковать: kind, from, to, time, count, phone, comment, text, name…
+    at TEXT,                     -- «07:00» — когда размещать
+    days TEXT,                   -- «12345» — пн..вс (1..7)
+    enabled BOOLEAN DEFAULT TRUE,
+    last_date TEXT,              -- «2026-11-24» — за какой день уже размещено
+    last_post INT                -- последняя размещённая заявка
+);
 
 -- Журнал правок админа: что бот разобрал неверно (для улучшения разбора)
 CREATE TABLE IF NOT EXISTS ride_fixes (
@@ -184,6 +201,13 @@ def _filter(r) -> Filter:
     keys = r.keys() if hasattr(r, "keys") else r
     return Filter(r["kind"], r["from_place"], r["to_place"], r["both_ways"], r["id"],
                   r["time_from"] if "time_from" in keys else None, r["time_to"] if "time_to" in keys else None)
+
+
+def _auto(r) -> dict:
+    d = dict(r)
+    if isinstance(d.get("data"), str):
+        d["data"] = json.loads(d["data"])
+    return d
 
 
 class RidesDB:
@@ -507,14 +531,70 @@ class RidesDB:
     # --- чат ---
     async def chat_messages(self, days: int = 7, limit: int = 300) -> list[dict]:
         rows = await self.pool.fetch(
-            "SELECT id, ts, user_id, name, text FROM ride_chat WHERE NOT deleted AND ts > $1"
+            "SELECT id, ts, user_id, name, text, reply_to FROM ride_chat WHERE NOT deleted AND ts > $1"
             " ORDER BY ts DESC LIMIT $2", time.time() - days * DAY, limit)
         return [dict(r) for r in reversed(rows)]
 
-    async def chat_add(self, user_id: int, name: str, text: str) -> dict:
-        r = await self.pool.fetchrow("INSERT INTO ride_chat (ts, user_id, name, text) VALUES ($1,$2,$3,$4)"
-                                     " RETURNING id, ts, user_id, name, text", time.time(), user_id, name, text)
+    async def chat_add(self, user_id: int, name: str, text: str, reply_to: int | None = None) -> dict:
+        r = await self.pool.fetchrow(
+            "INSERT INTO ride_chat (ts, user_id, name, text, reply_to) VALUES ($1,$2,$3,$4,$5)"
+            " RETURNING id, ts, user_id, name, text, reply_to", time.time(), user_id, name, text, reply_to)
         return dict(r)
+
+    async def chat_get(self, msg_id: int) -> dict | None:
+        r = await self.pool.fetchrow("SELECT * FROM ride_chat WHERE id=$1 AND NOT deleted", msg_id)
+        return dict(r) if r else None
+
+    # --- может ли бот писать человеку ---
+    async def can_write(self, user_id: int) -> bool:
+        return bool(await self.pool.fetchval(
+            "SELECT COALESCE((SELECT write_ok FROM ride_users WHERE user_id=$1), FALSE)"
+            " OR EXISTS (SELECT 1 FROM ride_events WHERE user_id=$1 AND type='start')", user_id))
+
+    async def set_write_ok(self, user_id: int):
+        await self.pool.execute("UPDATE ride_users SET write_ok=TRUE WHERE user_id=$1", user_id)
+
+    # --- авторазмещение ---
+    async def autoposts(self, user_id: int) -> list[dict]:
+        rows = await self.pool.fetch("SELECT * FROM ride_autopost WHERE user_id=$1 ORDER BY id", user_id)
+        return [_auto(r) for r in rows]
+
+    async def set_autopost(self, user_id: int, post_id: int, data: dict, at: str, days: str,
+                           enabled: bool) -> None:
+        """Одно авторазмещение на маршрут и тип заявки: новое заменяет старое."""
+        old = await self.pool.fetchrow(
+            "SELECT id FROM ride_autopost WHERE user_id=$1 AND (post_id=$2 OR (data->>'kind'=$3"
+            " AND data->>'from'=$4 AND data->>'to'=$5))", user_id, post_id, data["kind"], data["from"], data["to"])
+        if old:
+            await self.pool.execute("UPDATE ride_autopost SET post_id=$2, data=$3::jsonb, at=$4, days=$5, enabled=$6"
+                                    " WHERE id=$1", old["id"], post_id, json.dumps(data, ensure_ascii=False),
+                                    at, days, enabled)
+        else:
+            await self.pool.execute(
+                "INSERT INTO ride_autopost (user_id, post_id, data, at, days, enabled) VALUES ($1,$2,$3::jsonb,$4,$5,$6)",
+                user_id, post_id, json.dumps(data, ensure_ascii=False), at, days, enabled)
+
+    async def del_autopost(self, user_id: int, auto_id: int):
+        await self.pool.execute("DELETE FROM ride_autopost WHERE id=$1 AND user_id=$2", auto_id, user_id)
+
+    async def all_autoposts(self) -> list[dict]:
+        return [_auto(r) for r in await self.pool.fetch("SELECT * FROM ride_autopost WHERE enabled")]
+
+    async def autopost_done(self, auto_id: int, day: str, post_id: int | None):
+        await self.pool.execute("UPDATE ride_autopost SET last_date=$2, last_post=COALESCE($3, last_post)"
+                                " WHERE id=$1", auto_id, day, post_id)
+
+    # --- источники: что реально приносит каждая группа ---
+    async def source_stats(self, days: int = 7) -> list[dict]:
+        rows = await self.pool.fetch(
+            "SELECT chat, COUNT(*) total, COUNT(*) FILTER (WHERE duplicate) dups,"
+            " COUNT(*) FILTER (WHERE is_ad AND NOT duplicate) ads,"
+            " COUNT(*) FILTER (WHERE kind='passenger' AND NOT duplicate AND NOT is_ad) pas,"
+            " COUNT(*) FILTER (WHERE kind='driver' AND NOT duplicate AND NOT is_ad) drv,"
+            " COUNT(*) FILTER (WHERE NOT duplicate AND (from_place IS NULL OR to_place IS NULL)) noroute,"
+            " MAX(ts) last FROM ride_requests WHERE ts > $1 GROUP BY chat ORDER BY total DESC",
+            time.time() - days * DAY)
+        return [dict(r) for r in rows]
 
     async def chat_last_ts(self, user_id: int) -> float:
         return await self.pool.fetchval("SELECT COALESCE(MAX(ts), 0) FROM ride_chat WHERE user_id=$1", user_id)
@@ -555,6 +635,21 @@ class RidesDB:
                 await self.pool.execute(
                     "UPDATE ride_posts SET kind=$2, people=$3, seats=$4, trip_at=$5, expires_at=$6, has_time=$7, when_label=$8"
                     " WHERE id=$1", r["id"], kind, p.people, p.seats, trip_at, expires_at, has_time, p.when)
+                changed += 1
+        # Заявки из Mini App без времени: срок по тем же правилам, что и у групп
+        # («еду завтра» без времени — до 14:00 того дня, «сегодня» — 3 часа)
+        rows = await self.pool.fetch(
+            "SELECT id, ts, trip_at, expires_at, when_label FROM ride_posts"
+            " WHERE active AND source='bot' AND NOT COALESCE(has_time, FALSE) AND expires_at > $1", time.time())
+        for r in rows:
+            posted = datetime.fromtimestamp(r["ts"], TZ)
+            when = r["when_label"]
+            trip_day = datetime.fromtimestamp(r["trip_at"], TZ)
+            date_str = None if when else f"{trip_day.day}.{trip_day.month}"
+            trip_at, expires_at, _ = trip_window(when, date_str, None, posted)
+            if abs((r["expires_at"] or 0) - expires_at) > 60:
+                await self.pool.execute("UPDATE ride_posts SET trip_at=$2, expires_at=$3 WHERE id=$1",
+                                        r["id"], trip_at, expires_at)
                 changed += 1
         return changed
 

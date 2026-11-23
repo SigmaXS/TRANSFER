@@ -146,8 +146,20 @@ a{color:inherit;text-decoration:none}
 .fabrow{position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;z-index:5}
 .fabrow .fab{position:static;flex:1;min-width:0}
 .fabchat{width:54px;flex:none;border-radius:16px;background:var(--sur2);border:1px solid var(--line);font-size:22px;box-shadow:0 8px 24px #000a;position:relative}
-.fabchat i{position:absolute;top:7px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--dan);display:none}
+.fabchat i{position:absolute;top:4px;right:4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--dan);color:#fff;font-style:normal;font-size:11.5px;font-weight:800;line-height:20px;display:none}
 .fabchat.new i{display:block}
+.msg .rq{display:block;width:100%;text-align:left;border-left:3px solid var(--acc);background:#0003;border-radius:6px;padding:4px 8px;margin:2px 0 5px;font-size:12px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg .rq b{color:var(--acc);font-weight:700;margin-right:4px}
+.msg.tome{border-color:var(--acc)}
+.msg.hl{outline:2px solid var(--acc)}
+.chatbar .rbar{position:absolute;left:0;right:0;bottom:100%;background:var(--nav);border-top:1px solid var(--line);padding:8px 14px;font-size:12.5px;color:var(--tx2);display:none;align-items:center;gap:8px}
+.chatbar .rbar.on{display:flex}.chatbar .rbar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chatbar .rbar b{color:var(--acc)}
+.chatbar .rbar button{width:auto;height:auto;background:none;color:var(--mut);font-size:16px;padding:0 4px}
+.days7{display:flex;gap:6px;margin:10px 0}.days7 button{flex:1;padding:9px 0;border-radius:10px;border:1px solid var(--line);background:var(--sur);font-size:13px;color:var(--tx2)}
+.days7 button.on{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:700}
+.autotag{display:inline-block;margin:0 0 10px;padding:4px 9px;border-radius:8px;background:var(--sur3);color:var(--cyan);font-size:12px;font-weight:600}
+.srow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 14px}.srow+.srow{border-top:1px solid var(--line)}
+.srow b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.srow .n{font-weight:800;text-align:right}.srow span{grid-column:1/3;font-size:11.5px;color:var(--mut)}
 .chatday{text-align:center;margin:14px 0 8px}.chatday span{font-size:11.5px;color:var(--mut);background:var(--sur);border:1px solid var(--line);padding:4px 10px;border-radius:999px}
 .msg{max-width:84%;margin:0 0 6px;padding:8px 11px 6px;border-radius:14px 14px 14px 4px;background:var(--sur);border:1px solid var(--line);font-size:14px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.own{margin-left:auto;border-radius:14px 14px 4px 14px;background:var(--accdim);border-color:#6a5717}
@@ -163,7 +175,7 @@ a{color:inherit;text-decoration:none}
 
 <!-- ============ ПОИСК ============ -->
 <section class="view withfab on" id="v-search">
-  <div class="hdr"><div class="logo">🚕</div><div class="t"><b>Попутчики</b><span>Молдова · ПМР · UA · EU</span></div><button class="sq" data-tab="notify">🔔</button></div>
+  <div class="hdr"><div class="logo">🚕</div><div class="t"><b>Попутчики</b><span>Молдова · ПМР · UA · EU</span></div><button class="sq" id="hdr-admin" style="display:none" aria-label="Админ-панель">📊</button><button class="sq" data-tab="notify">🔔</button></div>
   <div class="seg" id="seg-mode"><button data-mode="driver" class="on">🙋 Ищу машину<small>я пассажир</small></button><button data-mode="passenger">🚗 Ищу пассажиров<small>я водитель</small></button></div>
   <div class="route">
     <button class="rf" data-pick="from"><span class="dot" style="background:var(--ok)"></span><div><div class="l">Откуда</div><div class="v" id="s-from"></div></div></button>
@@ -193,9 +205,11 @@ a{color:inherit;text-decoration:none}
     <button class="it" id="n-now"><div class="ic">⚡</div><div class="t"><b>Сразу</b><span>каждая новая поездка</span></div><span class="ok">✓</span></button>
     <button class="it" id="n-win"><div class="ic">🕐</div><div class="t"><b>Только в своё время</b><span id="n-win-sub">например, утром и вечером</span></div><span class="ok">✓</span></button>
     <div id="n-win-times">
-      <div class="qh"><div class="field"><label>Утром с</label><input type="time" id="n-w1f" value="06:00"></div><div class="field"><label>до</label><input type="time" id="n-w1t" value="09:00"></div></div>
-      <div class="qh"><div class="field"><label>Вечером с</label><input type="time" id="n-w2f" value="17:00"></div><div class="field"><label>до</label><input type="time" id="n-w2t" value="21:00"></div></div>
-      <p class="note" style="margin:0 14px 12px">Что придёт в другое время — пришлю одной сводкой в начале окна, только ещё актуальное. Второе окно не нужно — сотрите его время.</p>
+      <p class="note" style="margin:0 14px 10px">Новые заявки по вашим маршрутам приходят только в эти часы. Что появится в другое время — пришлю одной сводкой в начале окна (только ещё актуальное). Удобно, если утром едете туда, а вечером обратно.</p>
+      <button class="it" id="n-w1on"><div class="ic">☀️</div><div class="t"><b>Утро</b><span>галочка — присылать в эти часы</span></div><div class="sw"></div></button>
+      <div class="qh" id="n-w1"><div class="field"><label>С</label><input type="time" id="n-w1f" value="06:00"></div><div class="field"><label>До</label><input type="time" id="n-w1t" value="09:00"></div></div>
+      <button class="it" id="n-w2on"><div class="ic">🌙</div><div class="t"><b>Вечер</b><span>галочка — присылать в эти часы</span></div><div class="sw"></div></button>
+      <div class="qh" id="n-w2"><div class="field"><label>С</label><input type="time" id="n-w2f" value="17:00"></div><div class="field"><label>До</label><input type="time" id="n-w2t" value="21:00"></div></div>
     </div>
     <div class="it"><div class="ic">🚫</div><div class="t"><b>Без перевозчиков</b><span>только частные водители и пассажиры</span></div><span class="ok">✓</span></div>
   </div>
@@ -204,6 +218,7 @@ a{color:inherit;text-decoration:none}
 <!-- ============ ПРОФИЛЬ ============ -->
 <section class="view" id="v-profile">
   <div class="hdr"><div class="logo">🚕</div><div class="t"><b id="p-name">Профиль</b><span>Попутчики · Молдова · ПМР · UA · EU</span></div></div>
+  <div id="p-admin"></div>
   <div class="lbl"><span>Я сейчас</span></div>
   <div class="grp">
     <button class="it" data-role="passenger"><div class="ic">🙋</div><div class="t"><b>Пассажир</b><span>ищу машину</span></div><span class="ok"></span></button>
@@ -227,7 +242,6 @@ a{color:inherit;text-decoration:none}
   <div class="acts"><button class="btn y" id="pf-post">📢 Разместить заявку</button></div>
   <div class="lbl"><span>Рекомендуемые группы</span></div>
   <div class="grp" id="p-groups"></div>
-  <div id="p-admin"></div>
   <div class="lbl"><span>Начать заново</span></div>
   <div class="grp"><button class="it" id="p-reset"><div class="ic" style="background:var(--danbg)">🔄</div><div class="t"><b>Сбросить всё</b><span>Удалить маршруты уведомлений и выбранный маршрут</span></div><span class="arr">›</span></button></div>
   <div class="lbl"><span>Подсказки</span></div>
@@ -238,6 +252,7 @@ a{color:inherit;text-decoration:none}
 
 <!-- ============ АДМИН-ПАНЕЛЬ ============ -->
 <section class="over" id="o-admin"></section>
+<section class="over" id="o-src"></section>
 
 <!-- ============ КАРТОЧКА ============ -->
 <section class="over" id="o-detail"></section>
@@ -246,7 +261,7 @@ a{color:inherit;text-decoration:none}
 <section class="over" id="o-chat">
   <div class="hdr"><div class="logo">💬</div><div class="t"><b>Чат попутчиков</b><span>Пожелания, вопросы, кто куда едет</span></div></div>
   <div id="chat-list"></div>
-  <div class="chatbar"><textarea id="chat-in" rows="1" maxlength="500" placeholder="Сообщение…"></textarea><button id="chat-send">➤</button></div>
+  <div class="chatbar"><div class="rbar" id="chat-rbar"><span></span><button id="chat-rx">✕</button></div><textarea id="chat-in" rows="1" maxlength="500" placeholder="Сообщение…"></textarea><button id="chat-send">➤</button></div>
 </section>
 
 <!-- ============ ИСПРАВИТЬ (админ) ============ -->
@@ -484,7 +499,7 @@ $('#days').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) re
 $$('[data-pick]').forEach(b => b.onclick = () => pickPlace(b.dataset.pick === 'from' ? 'Откуда' : 'Куда', true, v => { S[b.dataset.pick] = v; loadRides() }));
 $('#save-route').onclick = async () => {
   haptic('medium');
-  try { await api('filters', { method: 'POST', body: { from: S.from, to: S.to, want: S.mode, both: true } }); await loadMe(); renderRoute(); toast('🔔 Пришлю новые поездки по маршруту') } catch (e) { toast(e.message) }
+  try { await api('filters', { method: 'POST', body: { from: S.from, to: S.to, want: S.mode, both: true } }); await loadMe(); renderRoute(); toast('🔔 Пришлю новые поездки по маршруту'); askWrite(true) } catch (e) { toast(e.message) }
 };
 $('#fab').onclick = () => openCompose(S.mode === 'driver' ? 'passenger' : 'driver');
 
@@ -543,7 +558,7 @@ function openDetail(it) {
         sw.classList.remove('on'); toast('Больше не пришлю');
       } else {
         await api('filters', { method: 'POST', body: { from: it.from, to: it.to, want: it.kind, both: true } });
-        sw.classList.add('on'); toast('🔔 Пришлю новые поездки');
+        sw.classList.add('on'); toast('🔔 Пришлю новые поездки'); askWrite(true);
       }
       await loadMe();
     } catch (er) { toast(er.message) }
@@ -630,17 +645,35 @@ function renderChat() {
     const d = kdate(m.ts);
     if (d !== last) { html += `<div class="chatday"><span>${dayTitle(d)}</span></div>`; last = d }
     const del = (m.own || C.canDel) ? `<button data-cdel="${m.id}">✕</button>` : '';
-    html += `<div class="msg${m.own ? ' own' : ''}">${m.own ? '' : `<div class="who">${esc(m.name)}${m.admin ? '<em>· админ</em>' : ''}</div>`}${esc(m.text)}<div class="tm">${ktime(m.ts)}${del}</div></div>`;
+    const rep = m.own ? '' : `<button data-creply="${m.id}">↩ Ответить</button>`;
+    const q = m.reply ? `<button class="rq" data-cgo="${m.reply.id}"><b>${m.reply.me ? 'Вам' : esc(m.reply.name)}</b>${esc(m.reply.text)}</button>` : '';
+    html += `<div class="msg${m.own ? ' own' : ''}${m.reply && m.reply.me && !m.own ? ' tome' : ''}" id="cm${m.id}">${m.own ? '' : `<div class="who">${esc(m.name)}${m.admin ? '<em>· админ</em>' : ''}</div>`}${q}${esc(m.text)}<div class="tm">${ktime(m.ts)}${rep}${del}</div></div>`;
   }
   $('#chat-list').innerHTML = html || `<div class="empty"><b>Пока тихо</b>Напишите пожелание или спросите, кто едет — ответят здесь.</div>`;
-  if (atEnd || !C.shown) { box.scrollTop = box.scrollHeight; C.shown = true }
+  if (C.goto && $('#cm' + C.goto)) { const el = $('#cm' + C.goto); el.scrollIntoView({ block: 'center' }); el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 1600);
+    if (C.goReply) { const it = C.items.find(m => m.id === C.goto); if (it && !it.own) setReply(it); C.goReply = false }
+    C.goto = 0; C.shown = true }
+  else if (atEnd || !C.shown) { box.scrollTop = box.scrollHeight; C.shown = true }
+}
+// Сколько новых сообщений (не своих) после последнего просмотра — цифра на 💬
+function chatUnread() { const seen = store.get('chat_seen', 0); return C.items.filter(m => m.id > seen && !m.own).length }
+function renderChatBadge() {
+  const n = chatUnread();
+  $('#chat-btn').classList.toggle('new', n > 0);
+  $('#chat-btn i').textContent = n > 99 ? '99+' : n;
 }
 async function loadChat() {
   try { const r = await api('chat'); C.items = r.items; C.canDel = r.can_delete } catch { return }
   const lastId = C.items.length ? C.items[C.items.length - 1].id : 0;
   if (S.overlays[S.overlays.length - 1] === 'o-chat') { store.set('chat_seen', lastId); renderChat() }
-  $('#chat-btn').classList.toggle('new', lastId > store.get('chat_seen', 0) && !C.items[C.items.length - 1].own);
+  renderChatBadge();
 }
+function setReply(m) {
+  C.reply = m || null;
+  $('#chat-rbar').classList.toggle('on', !!m);
+  if (m) { $('#chat-rbar span').innerHTML = `↩ Ответ <b>${esc(m.name)}</b>: ${esc(m.text.slice(0, 60))}`; $('#chat-in').focus() }
+}
+$('#chat-rx').onclick = () => setReply(null);
 function openChat() {
   haptic(); C.shown = false; openOver('o-chat'); renderChat(); loadChat();
   clearInterval(C.timer);
@@ -652,10 +685,12 @@ $('#chat-send').onclick = async () => {
   const el = $('#chat-in'), text = el.value.trim();
   if (!text) return;
   haptic('medium');
-  try { const r = await api('chat', { method: 'POST', body: { text } }); C.items.push(r.item); el.value = ''; el.style.height = 'auto'; store.set('chat_seen', r.item.id); C.shown = false; renderChat() }
+  try { const r = await api('chat', { method: 'POST', body: { text, reply_to: C.reply ? C.reply.id : null } }); C.items.push(r.item); el.value = ''; el.style.height = 'auto'; store.set('chat_seen', r.item.id); setReply(null); C.shown = false; renderChat(); renderChatBadge() }
   catch (e) { toast(e.message) }
 };
 $('#chat-list').onclick = async e => {
+  const rp = e.target.closest('[data-creply]'); if (rp) { haptic(); return setReply(C.items.find(m => m.id === +rp.dataset.creply)) }
+  const go = e.target.closest('[data-cgo]'); if (go) { C.goto = +go.dataset.cgo; return renderChat() }
   const b = e.target.closest('[data-cdel]'); if (!b) return;
   try { await api('chat/' + b.dataset.cdel, { method: 'DELETE' }); C.items = C.items.filter(m => m.id !== +b.dataset.cdel); renderChat() } catch (er) { toast(er.message) }
 };
@@ -801,6 +836,15 @@ $('#c-publish').onclick = async () => {
   if (!S.c.from || !S.c.to) return toast('Укажите откуда и куда');
   const phone = $('#c-phone').value.trim();
   if (!phone) { $('#c-phone').focus(); return toast('Укажите телефон — так с вами свяжутся') }
+  // Без времени заявка непонятна и долго не держится — переспрашиваем один раз
+  if (!$('#c-time').value && !S.c.noTimeOk) {
+    const msg = 'Во сколько выезд? Без времени заявка провисит недолго: «сегодня» — 3 часа, на другой день — до 14:00.';
+    const pick = id => { if (id === 'time') { $('#c-time').scrollIntoView({ block: 'center' }); setTimeout(() => { $('#c-time').focus(); try { $('#c-time').showPicker() } catch {} }, 250) } else if (id === 'skip') { S.c.noTimeOk = true; $('#c-publish').click() } };
+    if (tg && tg.showPopup) tg.showPopup({ title: '🕐 Время выезда', message: msg, buttons: [{ id: 'time', type: 'default', text: 'Указать время' }, { id: 'skip', type: 'destructive', text: 'Без времени' }] }, pick);
+    else pick('time');
+    return;
+  }
+  S.c.noTimeOk = false;
   store.set('phone', phone);
   const btn = $('#c-publish'); btn.disabled = true; btn.textContent = 'Публикую…';
   try {
@@ -810,7 +854,7 @@ $('#c-publish').onclick = async () => {
     r.item.share = text;
     await loadMe();
     S.overlays = S.overlays.filter(x => x !== 'o-compose');
-    openShare(r.item, r.sent);
+    openShare(r.item, r.sent); askWrite(true);
   } catch (e) { toast(e.message) }
   btn.disabled = false; btn.textContent = '📢 Опубликовать';
 };
@@ -835,6 +879,7 @@ function openShare(it, sent, published = true) {
       <button class="btn v big" id="sh-viber">💜 Отправить в Viber-группы</button>
       <button class="btn big" style="background:#1d3a55;border-color:#2b5278" id="sh-tg">✈️ Отправить в Telegram-группу</button>
       <button class="btn big" id="sh-copy">📋 Скопировать текст</button>
+      ${published && typeof it.id === 'number' ? '<button class="btn big" id="sh-auto">🔁 Размещать эту заявку автоматически</button>' : ''}
     </div>
     <p class="note">Viber откроет «Переслать» с готовым текстом — отметьте сразу несколько групп и нажмите «Отправить».</p>
     <div class="lbl"><span>Рекомендуемые группы — вступите, если ещё нет</span></div>
@@ -842,6 +887,7 @@ function openShare(it, sent, published = true) {
   $('#sh-viber').onclick = () => { haptic('medium'); track('share_viber'); location.href = 'viber://forward?text=' + encodeURIComponent(text) };
   $('#sh-tg').onclick = () => { haptic('medium'); track('share_tg'); openUrl(`https://t.me/share/url?url=${encodeURIComponent('https://t.me/' + ((S.me && S.me.bot) || 'MI_transferBot'))}&text=${encodeURIComponent(text)}`) };
   $('#sh-copy').onclick = () => copy(text, 'Текст скопирован');
+  const sa = $('#sh-auto'); if (sa) sa.onclick = () => { haptic(); openAuto(it) };
   openOver('o-share');
 }
 function groupRows(g) {
@@ -850,23 +896,61 @@ function groupRows(g) {
 }
 
 // ---------- мои ----------
-let myItems = [];
+let myItems = [], myAutos = [];
+const WD7 = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const daysText = d => d === '1234567' ? 'каждый день' : d === '12345' ? 'пн–пт' : d === '67' ? 'сб, вс' : [...d].map(x => WD7[x - 1].toLowerCase()).join(', ');
+function autoRows() {
+  if (!myAutos.length) return '';
+  return `<div class="lbl"><span>🔁 Авторазмещение</span></div><div class="grp" style="margin-bottom:12px">${myAutos.map(a => `<div class="it">
+    <div class="ic">🔁</div><div class="t"><b>${esc((a.from || '?') + ' → ' + (a.to || '?'))}</b><span>${a.kind === 'driver' ? '🚗 свободная машина' : '🙋 ищу машину'} · размещаю в ${esc(a.at)}, ${daysText(a.days)}${a.time ? ' · выезд ' + esc(a.time) : ''}</span></div>
+    <button class="arr" data-adel="${a.id}" style="padding:0 6px">✕</button></div>`).join('')}</div>`;
+}
 async function loadMy() {
   $('#my-list').innerHTML = '<div class="skel"></div>';
-  try { myItems = (await api('my')).items } catch (e) { $('#my-list').innerHTML = `<div class="empty"><b>Не загрузилось</b>${esc(e.message)}</div>`; return }
+  try { const r = await api('my'); myItems = r.items; myAutos = r.autos || [] } catch (e) { $('#my-list').innerHTML = `<div class="empty"><b>Не загрузилось</b>${esc(e.message)}</div>`; return }
   if (!myItems.length) {
-    $('#my-list').innerHTML = `<div class="empty"><b>Объявлений пока нет</b>Разместите «Хочу поехать» или «Есть свободная машина» — водители и пассажиры увидят сразу.<br><button class="btn y" id="my-new">📢 Разместить</button></div>`;
+    $('#my-list').innerHTML = autoRows() + `<div class="empty"><b>Объявлений пока нет</b>${myAutos.length ? 'Авторазмещение выставит заявку само в своё время.' : 'Разместите «Хочу поехать» или «Есть свободная машина» — водители и пассажиры увидят сразу.'}<br><button class="btn y" id="my-new">📢 Разместить</button></div>`;
     $('#my-new').onclick = () => openCompose('passenger');
     return;
   }
-  $('#my-list').innerHTML = myItems.map((it, i) => `<div class="card" data-i="${i}">
+  $('#my-list').innerHTML = autoRows() + myItems.map((it, i) => { const a = myAutos.find(x => x.id === it.auto); return `<div class="card" data-i="${i}">
       <div class="ct">${cardTag({ ...it, own: false })}${cardTime(it)}</div>
       <div class="rt">${esc(routeOf(it))}</div>${it.comment ? `<div class="txt">${esc(it.comment)}</div>` : '<div style="height:10px"></div>'}
-      <div class="acts"><button class="btn y" data-share="${i}">📤 В группы</button><button class="btn r" data-close="${it.id}">✕ Снять</button></div></div>`).join('')
+      <button class="autotag" data-auto="${i}">${a ? `🔁 Сам размещаю в ${esc(a.at)}, ${daysText(a.days)} ›` : '🔁 Размещать автоматически ›'}</button>
+      <div class="acts"><button class="btn y" data-share="${i}">📤 В группы</button><button class="btn r" data-close="${it.id}">✕ Снять</button></div></div>` }).join('')
     + `<button class="btn y big" id="my-new" style="width:100%;margin-top:6px">📢 Разместить ещё</button>`;
   $('#my-new').onclick = () => openCompose('passenger');
 }
+// Авторазмещение: в какое время и в какие дни выставлять эту заявку заново
+function openAuto(it) {
+  const a = myAutos.find(x => x.id === it.auto);
+  let days = a ? a.days : '12345';
+  const def = (() => { if (!it.time) return '07:00'; const [h, m] = it.time.split(':').map(Number); const t = Math.max(0, h * 60 + m - 90); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') })();
+  $('#tw-sheet').innerHTML = `<div class="box"><div class="grab"></div>
+    <div class="lbl"><span>🔁 Размещать автоматически</span></div>
+    <p class="note" style="margin:0 4px 10px">${esc(routeOf(it))} — каждый выбранный день в это время заявка сама появится в Попутчиках и уйдёт ${it.kind === 'driver' ? 'пассажирам' : 'водителям'}. Не едете — нажмёте «Сегодня не еду» в боте.</p>
+    <div class="field"><label>Во сколько размещать</label><input type="time" id="au-at" value="${esc(a ? a.at : def)}"></div>
+    <div class="days7" id="au-days">${WD7.map((d, i) => `<button data-d="${i + 1}" class="${days.includes(i + 1) ? 'on' : ''}">${d}</button>`).join('')}</div>
+    <div class="chips" style="margin-top:0"><button class="chip" data-dp="12345">Будни</button><button class="chip" data-dp="1234567">Каждый день</button><button class="chip" data-dp="67">Выходные</button></div>
+    <button class="btn y big" id="au-save" style="width:100%">${a ? 'Сохранить' : '🔁 Включить'}</button>
+    ${a ? '<button class="btn r big" id="au-off" style="width:100%;margin-top:8px">Выключить авторазмещение</button>' : ''}</div>`;
+  const paint = () => $$('#au-days [data-d]').forEach(b => b.classList.toggle('on', days.includes(b.dataset.d)));
+  $('#tw-sheet').classList.add('on');
+  $('#tw-sheet').onclick = ev => {
+    if (ev.target.id === 'tw-sheet') return $('#tw-sheet').classList.remove('on');
+    const d = ev.target.closest('[data-d]'); if (d) { haptic(); days = days.includes(d.dataset.d) ? days.replace(d.dataset.d, '') : [...days + d.dataset.d].sort().join(''); paint() }
+    const p = ev.target.closest('[data-dp]'); if (p) { haptic(); days = p.dataset.dp; paint() }
+  };
+  $('#au-save').onclick = async () => {
+    const at = $('#au-at').value;
+    if (!at || !days) return toast('Выберите время и хотя бы один день');
+    try { await api('auto', { method: 'POST', body: { post_id: it.id, at, days } }); $('#tw-sheet').classList.remove('on'); haptic('heavy'); toast(`🔁 Буду размещать в ${at}, ${daysText(days)}`); askWrite(); loadMy() } catch (e) { toast(e.message) }
+  };
+  const off = $('#au-off'); if (off) off.onclick = async () => { try { await api('auto/' + a.id, { method: 'DELETE' }); $('#tw-sheet').classList.remove('on'); toast('Авторазмещение выключено'); loadMy() } catch (e) { toast(e.message) } };
+}
 $('#my-list').addEventListener('click', e => {
+  const au = e.target.closest('[data-auto]'); if (au) { haptic(); return openAuto(myItems[+au.dataset.auto]) }
+  const ad = e.target.closest('[data-adel]'); if (ad) { const go = async () => { try { await api('auto/' + ad.dataset.adel, { method: 'DELETE' }); toast('Авторазмещение выключено'); loadMy() } catch (er) { toast(er.message) } }; if (tg && tg.showConfirm) tg.showConfirm('Выключить авторазмещение?', ok => ok && go()); else go(); return }
   const s = e.target.closest('[data-share]'); if (s) { haptic(); return openShare(myItems[+s.dataset.share]) }
   const c = e.target.closest('[data-close]'); if (c) return closePost(+c.dataset.close);
 });
@@ -886,7 +970,16 @@ function renderNotify() {
   $('#n-win .ok').style.visibility = win ? 'visible' : 'hidden';
   $('#n-win-sub').textContent = win ? ws.map(w => w.join('–')).join(' и ') : 'например, утром и вечером';
   $('#n-win-times').style.display = win ? 'block' : 'none';
-  if (win) { $('#n-w1f').value = ws[0][0]; $('#n-w1t').value = ws[0][1]; $('#n-w2f').value = ws[1] ? ws[1][0] : ''; $('#n-w2t').value = ws[1] ? ws[1][1] : '' }
+  // Два блока «Утро» и «Вечер» с галочкой; время выключенного блока помним на телефоне
+  const sl = [{ on: false, w: store.get('win1', ['06:00', '09:00']) }, { on: false, w: store.get('win2', ['17:00', '21:00']) }];
+  if (ws.length >= 2) { sl[0] = { on: true, w: ws[0] }; sl[1] = { on: true, w: ws[1] } }
+  else if (ws.length === 1) sl[+ws[0][0].slice(0, 2) < 12 ? 0 : 1] = { on: true, w: ws[0] };
+  S.winSlots = sl;
+  sl.forEach((s, i) => {
+    $(`#n-w${i + 1}on .sw`).classList.toggle('on', s.on);
+    $(`#n-w${i + 1}`).style.opacity = s.on ? '1' : '.45';
+    $(`#n-w${i + 1}f`).value = s.w[0]; $(`#n-w${i + 1}t`).value = s.w[1];
+  });
   $('#n-routes').innerHTML = me.filters.length ? me.filters.map(f => {
     const t = f.title.replace(/^🛣\s*/, '').replace(/\s*\(.*\)$/, '');
     const sub = [f.kind === 'route' ? (f.both && f.from && f.to ? 'туда и обратно' : 'в одну сторону') : 'целый регион', f.want === 'driver' ? 'машины' : 'пассажиры'].join(' · ');
@@ -910,11 +1003,19 @@ async function saveWindows(ws, msg) {
   try { await api('settings', { method: 'POST', body: { windows: ws } }); if (msg) toast(msg) } catch (e) { toast(e.message) }
 }
 $('#n-now').onclick = () => { haptic(); saveWindows([], '⚡ Присылаю сразу') };
-$('#n-win').onclick = () => { haptic(); if (!(S.me.windows || []).length) saveWindows([['06:00', '09:00'], ['17:00', '21:00']], '🕐 Присылаю 06:00–09:00 и 17:00–21:00') };
-['#n-w1f', '#n-w1t', '#n-w2f', '#n-w2t'].forEach(id => $(id).onchange = () => {
-  const ws = [[$('#n-w1f').value, $('#n-w1t').value], [$('#n-w2f').value, $('#n-w2t').value]].filter(w => w[0] && w[1] && w[0] !== w[1]);
-  if (!ws.length) return toast('Укажите хотя бы одно окно');
-  saveWindows(ws, '🕐 Присылаю ' + ws.map(w => w.join('–')).join(' и '));
+$('#n-win').onclick = () => { haptic(); if (!(S.me.windows || []).length) { const ws = [store.get('win1', ['06:00', '09:00']), store.get('win2', ['17:00', '21:00'])]; saveWindows(ws, '🕐 Присылаю ' + ws.map(w => w.join('–')).join(' и ')) } };
+function saveSlots() {
+  const sl = S.winSlots; store.set('win1', sl[0].w); store.set('win2', sl[1].w);
+  const ws = sl.filter(s => s.on && s.w[0] && s.w[1] && s.w[0] !== s.w[1]).map(s => s.w);
+  saveWindows(ws, ws.length ? '🕐 Присылаю ' + ws.map(w => w.join('–')).join(' и ') : '⚡ Оба окна выключены — присылаю сразу');
+}
+[1, 2].forEach(i => {
+  $(`#n-w${i}on`).onclick = () => { haptic(); const s = S.winSlots[i - 1]; s.on = !s.on; saveSlots() };
+  [`#n-w${i}f`, `#n-w${i}t`].forEach(id => $(id).onchange = () => {
+    const s = S.winSlots[i - 1]; s.w = [$(`#n-w${i}f`).value, $(`#n-w${i}t`).value];
+    if (!s.w[0] || !s.w[1]) return;
+    s.on = true; saveSlots();
+  });
 });
 // Окно времени поездки для маршрута: присылать только поездки, например, с 17:00 до 20:00
 function openTimeWin(f) {
@@ -943,7 +1044,7 @@ function openTimeWin(f) {
 }
 $('#n-add').onclick = () => pickPlace('Откуда', true, frm => pickPlace('Куда', true, async to => {
   if (!frm && !to) return toast('Укажите хотя бы один город');
-  try { await api('filters', { method: 'POST', body: { from: frm, to, want: S.mode, both: true } }); await loadMe(); renderNotify(); toast('🔔 Маршрут добавлен') } catch (e) { toast(e.message) }
+  try { await api('filters', { method: 'POST', body: { from: frm, to, want: S.mode, both: true } }); await loadMe(); renderNotify(); toast('🔔 Маршрут добавлен'); askWrite(true) } catch (e) { toast(e.message) }
 }));
 
 // ---------- профиль ----------
@@ -953,7 +1054,8 @@ function renderProfile() {
   $$('[data-role]').forEach(b => b.querySelector('.ok').textContent = (me.role || 'passenger') === b.dataset.role ? '✓' : '');
   renderProfileForm();
   $('#p-groups').innerHTML = groupRows(me.groups);
-  $('#p-admin').innerHTML = me.is_admin ? `<div class="lbl"><span>Только для вас</span></div><div class="grp"><button class="it" id="p-admin-btn"><div class="ic" style="background:var(--accdim)">📊</div><div class="t"><b>Админ-панель</b><span>Онлайн, пользователи, что ищут</span></div><span class="arr">›</span></button></div>` : '';
+  $('#p-admin').innerHTML = me.is_admin ? `<div class="lbl"><span>Только для вас</span></div><div class="grp"><button class="it" id="p-admin-btn"><div class="ic" style="background:var(--accdim)">📊</div><div class="t"><b>Админ-панель</b><span>Онлайн, пользователи, что ищут</span></div><span class="arr">›</span></button><button class="it" id="p-src-btn"><div class="ic" style="background:var(--accdim)">📡</div><div class="t"><b>Источники</b><span>Какие группы приносят заявки, дубли, кто молчит</span></div><span class="arr">›</span></button></div>` : '';
+  const sb = $('#p-src-btn'); if (sb) sb.onclick = openSources;
   const ab = $('#p-admin-btn'); if (ab) ab.onclick = openAdmin;
 }
 $$('[data-role]').forEach(b => b.onclick = async () => {
@@ -1023,7 +1125,7 @@ async function openAdmin() {
   const when = ts => new Date(ts * 1000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Chisinau' });
   const det = r => { const d = r.data || {}; if (r.type === 'search') return ` ${d.from || '…'} → ${d.to || '…'} (найдено ${d.found})`; if (r.type === 'publish' || r.type === 'route_add') return ` ${d.from} → ${d.to}`; if (r.type === 'detail') return ` ${d.route || ''}`; return '' };
   $('#o-admin').innerHTML = `
-    <div class="hdr"><div class="logo">📊</div><div class="t"><b>Админ-панель</b><span>обновлено ${when(Date.now() / 1000)}</span></div><button class="sq" id="ad-ref">↻</button></div>
+    <div class="hdr"><div class="logo">📊</div><div class="t"><b>Админ-панель</b><span>обновлено ${when(Date.now() / 1000)}</span></div><button class="sq" id="ad-src">📡</button><button class="sq" id="ad-ref">↻</button></div>
     <div class="tiles">
       <div class="tile live"><div class="n">${a.online}</div><div class="l">🟢 сейчас в Mini App</div></div>
       <div class="tile"><div class="n">${u.today}${u.new_today ? `<small>+${u.new_today} новых</small>` : ''}</div><div class="l">👥 заходили сегодня</div></div>
@@ -1053,26 +1155,61 @@ async function openAdmin() {
     <div class="lbl"><span>Последние действия</span></div>
     <div class="grp">${a.recent.map(r => `<div class="it"><div class="t"><b style="font-weight:500">${EV[r.type] || r.type}${esc(det(r))}</b><span>${when(r.ts)} · ${r.username ? '@' + esc(r.username) : 'без @имени'}</span></div></div>`).join('')}</div>`;
   $('#ad-ref').onclick = () => { haptic(); S.overlays.pop(); openAdmin() };
+  $('#ad-src').onclick = () => { haptic(); openSources() };
+}
+
+// ---------- источники (админ): что реально приносит каждая группа ----------
+async function openSources() {
+  $('#o-src').innerHTML = '<div class="skel"></div><div class="skel"></div>';
+  openOver('o-src');
+  let a; try { a = await api('admin/sources') } catch (e) { $('#o-src').innerHTML = `<div class="empty"><b>Не загрузилось</b>${esc(e.message)}</div>`; return }
+  const now = Date.now() / 1000;
+  const age = ts => { const h = (now - ts) / 3600; return h < 1 ? 'только что' : h < 24 ? Math.floor(h) + ' ч назад' : Math.floor(h / 24) + ' дн назад' };
+  const tot = k => a.sources.reduce((n, r) => n + (r[k] || 0), 0);
+  const useful = r => (r.pas || 0) + (r.drv || 0);
+  const rows = [...a.sources].sort((x, y) => useful(y) - useful(x));
+  $('#o-src').innerHTML = `
+    <div class="hdr"><div class="logo">📡</div><div class="t"><b>Источники</b><span>за ${a.days} дней${a.reading != null ? ` · читаю Telegram-групп: ${a.reading}` : ''}</span></div><button class="sq" id="src-ref">↻</button></div>
+    <div class="tiles">
+      <div class="tile"><div class="n">${tot('pas')}</div><div class="l">🙋 заявок пассажиров</div></div>
+      <div class="tile"><div class="n">${tot('drv')}</div><div class="l">🚗 свободных машин</div></div>
+      <div class="tile"><div class="n">${tot('dups')}</div><div class="l">🔁 дублей (отброшено)</div></div>
+      <div class="tile"><div class="n">${tot('ads')}</div><div class="l">📣 реклама, перевозчики</div></div>
+    </div>
+    <div class="lbl"><span>По группам</span><span style="text-transform:none;letter-spacing:0">полезных</span></div>
+    <div class="grp">${rows.length ? rows.map(r => `<div class="srow"><b>${esc(r.chat || '—')}</b><div class="n" style="color:${useful(r) ? 'var(--ok)' : 'var(--dan)'}">${useful(r)}</div>
+      <span>🙋 ${r.pas} · 🚗 ${r.drv} · 🔁 дублей ${r.dups} (${r.total ? Math.round(r.dups / r.total * 100) : 0}%) · 📣 ${r.ads}${r.noroute ? ` · ❓ без маршрута ${r.noroute}` : ''} · последнее ${age(r.last)}</span></div>`).join('') : '<div class="it"><div class="t"><span>За неделю ничего не пришло</span></div></div>'}</div>
+    <div class="lbl"><span>Молчат (${a.silent.length})</span></div>
+    <div class="grp">${a.silent.length ? a.silent.map(t => `<div class="it"><div class="ic" style="background:var(--danbg)">🔇</div><div class="t"><b>${esc(t)}</b><span>читаю, но за ${a.days} дней ни одной заявки — можно убрать (/sources)</span></div></div>`).join('') : '<div class="it"><div class="t"><span>Все группы что-то приносят 👍</span></div></div>'}</div>
+    <p class="note">«Дубли» — одно и то же сообщение, повторённое в группе или в нескольких группах: в ленту попадает один раз. Viber-группы видны, если с телефона приходят сообщения.</p>`;
+  $('#src-ref').onclick = () => { haptic(); S.overlays.pop(); openSources() };
 }
 
 // ---------- свайп назад: провести пальцем слева направо ----------
 (function swipeBack() {
-  let x0 = 0, y0 = 0, el = null, dx = 0, track = false;
+  // Сдвигаем left/right, а не transform: transform ломает position:fixed у кнопок внутри
+  // («Опубликовать» прыгала вверх-вниз при обычной прокрутке). И только явный жест вправо.
+  let x0 = 0, y0 = 0, el = null, dx = 0, track = false, horiz = false;
+  const reset = () => { if (el) { el.style.left = ''; el.style.right = '' } };
   document.addEventListener('touchstart', e => {
     const sheetOn = $('#sheet').classList.contains('on');
     if (!S.overlays.length && !sheetOn) return;
-    const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; track = true;
+    const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; track = true; horiz = false;
     el = sheetOn ? null : $('#' + S.overlays[S.overlays.length - 1]);
   }, { passive: true });
   document.addEventListener('touchmove', e => {
     if (!track) return;
     const t = e.touches[0]; dx = t.clientX - x0; const dy = Math.abs(t.clientY - y0);
-    if (dy > 40 && dy > Math.abs(dx)) { track = false; if (el) el.style.transform = ''; return }
-    if (el && dx > 0) el.style.transform = `translateX(${dx}px)`;
+    if (!horiz) {
+      if (dy > 10 && dy >= Math.abs(dx)) { track = false; return }   // листают вверх-вниз — не трогаем
+      if (dx > 16 && dx > dy * 2) horiz = true; else return;
+    }
+    if (el && dx > 0) { el.style.left = dx + 'px'; el.style.right = -dx + 'px' }
   }, { passive: true });
   document.addEventListener('touchend', () => {
     if (!track) return; track = false;
-    if (el) el.style.transform = '';
+    reset();
+    if (!horiz) return;
     if (dx > 90) { haptic(); back() }
   });
 })();
@@ -1090,8 +1227,10 @@ function tourSteps() {
     { el: $('#save-route'), t: '⭐ Сохраните маршрут', p: 'Бот сам пришлёт новую поездку в Telegram, как только она появится. Не нужно сидеть и обновлять.', skipIf: () => getComputedStyle($('#save-route')).visibility === 'hidden' },
     { el: $('#fab'), t: '📢 Не нашли?', p: pas ? 'Разместите заявку «Хочу поехать» — её увидят водители, и она уйдёт в группы.' : 'Разместите «Есть свободная машина» — её увидят пассажиры, и она уйдёт в группы.' },
     { el: $('#chat-btn'), t: '💬 Общий чат', p: 'Вопросы, пожелания, «кто едет вечером?» — пишите сюда, отвечу.' },
-    { el: $('#nav [data-tab="notify"]'), t: '🔔 Уведомления', p: 'Ваши маршруты и когда присылать: сразу или только утром и вечером.' },
-    { el: $('#nav [data-tab="profile"]'), t: '👤 Профиль', p: 'Имя и телефон один раз — и заявки заполняются сами. Здесь же эта подсказка, если захотите посмотреть снова.' },
+    { el: $('#nav [data-tab="notify"]'), t: '🔔 Уведомления', p: 'Здесь настраивается, какие заявки и в какое время бот присылает вам в Telegram. Покажу →' },
+    { tab: 'notify', el: $('#n-routes'), tap: $('#n-add'), t: '🛣 Ваши маршруты', p: pas ? '«＋ Добавить» — откуда и куда. Пришлю свободные машины по этому маршруту, как только появятся. «🕐 любое время» под маршрутом — нажмите, чтобы получать только поездки с выездом, например, 17–21.' : '«＋ Добавить» — откуда и куда. Пришлю людей, которые ищут машину по этому маршруту, как только напишут. «🕐 любое время» под маршрутом — нажмите, чтобы получать только поездки с выездом, например, 17–21.' },
+    { tab: 'notify', el: $('#n-now').parentElement, tap: $('#n-win'), t: '🕐 Когда присылать', p: '«Сразу» — каждая новая заявка. «Только в своё время» — например, утром 6–9 и вечером 17–21: часы ставите сами, каждое окно включается галочкой. Что придёт ночью — одной сводкой утром.' },
+    { tab: 'notify', el: $('#nav [data-tab="profile"]'), t: '👤 Профиль', p: 'Имя и телефон один раз — и заявки заполняются сами. Здесь же эта подсказка, если захотите посмотреть снова.' },
   ].filter(s => s && s.el && !(s.skipIf && s.skipIf()));
 }
 function startTour() {
@@ -1106,9 +1245,10 @@ function startTour() {
     document.body.appendChild(box);
   }
   let i = 0;
-  const end = () => { box.classList.remove('on'); store.set('tour_done', 1); track('tour_end', { step: i, of: steps.length }) };
+  const end = () => { box.classList.remove('on'); store.set('tour_done', 1); track('tour_end', { step: i, of: steps.length }); if (S.tab !== 'search') showTab('search') };
   const show = () => {
     const s = steps[i];
+    if ((s.tab || 'search') !== S.tab) showTab(s.tab || 'search');
     s.el.scrollIntoView({ block: 'center', behavior: 'auto' });   // мгновенно: иначе замер раньше конца прокрутки
     requestAnimationFrame(() => {
       const r = s.el.getBoundingClientRect(), pad = 6, H = innerHeight;
@@ -1134,7 +1274,22 @@ function startTour() {
 $('#p-tour').onclick = () => { haptic(); startTour() };
 
 // ---------- старт ----------
-async function loadMe() { S.me = await api('me') }
+async function loadMe() { S.me = await api('me'); $('#hdr-admin').style.display = S.me.is_admin ? '' : 'none' }
+$('#hdr-admin').onclick = () => { haptic(); openAdmin() };
+// Бот может писать только тем, кто нажимал «Старт». Открыли кнопкой «Открыть» из списка чатов —
+// просим разрешение, иначе уведомления не дойдут.
+function askWrite(force) {
+  if (!tg || !tg.requestWriteAccess || !S.me || S.me.can_write) return;
+  if (!force && Date.now() - store.get('wa_ask', 0) < 3 * 864e5) return;
+  store.set('wa_ask', Date.now());
+  try {
+    tg.requestWriteAccess(ok => {
+      if (!ok) return;
+      S.me.can_write = true; toast('✅ Уведомления будут приходить в чат бота');
+      api('settings', { method: 'POST', body: { write_ok: true } }).catch(() => {});
+    });
+  } catch {}
+}
 (async function init() {
   renderDays(); renderRoute();
   if (!tg || !tg.initData) {
@@ -1143,7 +1298,7 @@ async function loadMe() { S.me = await api('me') }
   }
   try {
     const [me, places] = await Promise.all([api('me'), api('places')]);
-    S.me = me; S.places = places;
+    S.me = me; S.places = places; $('#hdr-admin').style.display = me.is_admin ? '' : 'none';
     if (!store.get('mode', null)) S.mode = me.role === 'driver' ? 'passenger' : 'driver';
   } catch (e) { $('#list').innerHTML = `<div class="empty"><b>Не удалось войти</b>${esc(e.message)}</div>`; return }
   loadRides();
@@ -1151,8 +1306,10 @@ async function loadMe() { S.me = await api('me') }
   // Открыть конкретную поездку: кнопка «🔎 Открыть» под уведомлением (?p=123) или ссылка с startapp=p123
   const pid = new URLSearchParams(location.search).get('p') || ((tg.initDataUnsafe.start_param || '').match(/^p(\d+)$/) || [])[1];
   if (pid) { try { openDetail((await api('post?id=' + pid)).item) } catch {} }
+  else if (new URLSearchParams(location.search).get('v') === 'chat') { C.goto = +new URLSearchParams(location.search).get('r') || 0; C.goReply = true; openChat() }   // «↩️ Ответить» из бота
   else if (new URLSearchParams(location.search).get('v') === 'post') openCompose(S.mode === 'driver' ? 'passenger' : 'driver');   // «📢 Хочу поехать» из бота
   else if (!store.get('tour_done', 0)) setTimeout(() => { if (!S.overlays.length && S.tab === 'search') startTour() }, 1500);   // первый вход — обучение
+  else setTimeout(() => askWrite(false), 4000);
 })();
 </script>
 </body>

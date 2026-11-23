@@ -86,6 +86,17 @@ async def mute_filter(cb: CallbackQuery, rides_db: RidesDB):
     await cb.answer("Больше не пришлю по этому маршруту. Включить снова: 🚕 Попутчики → Уведомления.", show_alert=True)
 
 
+@router.callback_query(F.data.startswith("auto:skip:"))
+async def auto_skip(cb: CallbackQuery, rides_db: RidesDB):
+    """«🙅 Сегодня не еду» под авторазмещённой заявкой: снять её на сегодня (завтра разместится снова)."""
+    await rides_db.close_post(cb.from_user.id, int(cb.data.rsplit(":", 1)[1]))
+    await cb.answer("Заявка снята на сегодня. В следующий раз размещу как обычно.", show_alert=True)
+    try:
+        await cb.message.edit_reply_markup(reply_markup=None)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 @router.callback_query(F.data.startswith("r:"))
 async def old_buttons(cb: CallbackQuery, rides_db: RidesDB):
     """Кнопки старого меню в прежних сообщениях — теперь всё в Mini App."""

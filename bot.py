@@ -16,6 +16,7 @@ from rides.notifier import Notifier
 from rides.posts import WEBAPP_URL
 from rides.ingest import run_server
 from rides.web import poll_sites
+import rides.webapp as webapp_mod
 
 # Всё берётся из переменных окружения (Railway → Variables). Токен в коде не храним.
 TOKEN = os.environ.get("BOT_TOKEN", "").strip()
@@ -89,12 +90,14 @@ async def main():
         if not await watcher.start():
             watcher = None
 
+    webapp_mod.WATCHER = watcher   # экран «Источники» в админ-панели
     dp = Dispatcher(storage=MemoryStorage(), rides_db=rides_db, notifier=notifier, watcher=watcher)
     dp.include_router(rides_router)
     await setup_profile(bot)
 
     await run_server(rides_db, notifier)  # приём заявок с телефона (Viber)
-    tasks = [dp.start_polling(bot), poll_sites(rides_db), daily_digest(bot, rides_db), notifier.window_digests()]
+    tasks = [dp.start_polling(bot), poll_sites(rides_db), daily_digest(bot, rides_db), notifier.window_digests(),
+             webapp_mod.autopost_loop(rides_db, notifier)]
     if watcher:
         tasks.append(client.run_until_disconnected())
     await asyncio.gather(*tasks)
