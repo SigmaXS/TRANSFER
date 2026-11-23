@@ -63,8 +63,8 @@ def _mins(s):
         return None
 
 
-def _in_quiet(window: tuple[str, str], at: datetime | None = None) -> bool:
-    """Время внутри окна? Окно может переходить через полночь: 23:00–07:00."""
+def _in_hours(window: tuple[str, str], at: datetime | None = None) -> bool:
+    """Время внутри окна «когда присылать»? Окно может переходить через полночь: 23:00–07:00."""
     a, b = _mins(window[0]), _mins(window[1])
     if a is None or b is None or a == b:
         return False
@@ -93,10 +93,9 @@ class Notifier:
             return 0
         parsed = post_to_parsed(post)
         text = format_post(post)
-        quiet = {uid for uid, w in (await self.db.quiet_users()).items() if _in_quiet(w)}
         # «Только в своё время»: вне окон не шлём — придёт сводкой в начале следующего окна
         waiting = {uid for uid, (ws, _) in (await self.db.window_users()).items()
-                   if not any(_in_quiet(w) for w in ws)}
+                   if not any(_in_hours(w) for w in ws)}
         sent = 0
         for user, filters in await self.db.recipients(want=post["kind"]):
             if user.user_id == post.get("author_id") or user.user_id in waiting:
@@ -109,7 +108,7 @@ class Notifier:
                 try:
                     await self.bot.send_message(user.user_id, text, reply_markup=kb, parse_mode="HTML",
                                                 disable_web_page_preview=True,
-                                                disable_notification=user.user_id in quiet)
+                                                disable_notification=False)
                     sent += 1
                     break
                 except TelegramRetryAfter as e:
@@ -143,12 +142,11 @@ class Notifier:
         now = datetime.now(TZ)
         due = {}
         for uid, (ws, last) in users.items():
-            cur = next((w for w in ws if _in_quiet(w, now)), None)
+            cur = next((w for w in ws if _in_hours(w, now)), None)
             if cur and last < _window_start(cur, now):
                 due[uid] = (ws, last)
         if not due:
             return
-        quiet = {uid for uid, w in (await self.db.quiet_users()).items() if _in_quiet(w)}
         live = {k: await self.db.live_posts(k, 1000) for k in ("passenger", "driver")}
         targets = {k: {u.user_id: fs for u, fs in await self.db.recipients(want=k) if u.user_id in due} for k in live}
         for uid, (ws, last) in due.items():
@@ -161,16 +159,16 @@ class Notifier:
                 for p in posts:
                     if (p.get("ts") or 0) <= since or p.get("author_id") == uid or is_carrier(p):
                         continue
-                    if any(_in_quiet(w, datetime.fromtimestamp(p["ts"], TZ)) for w in ws):
+                    if any(_in_hours(w, datetime.fromtimestamp(p["ts"], TZ)) for w in ws):
                         continue   # пришло в окне — уже отправлено сразу
                     parsed = post_to_parsed(p)
                     if any(matches(f, parsed) and _in_window(p, f) for f in filters):
                         hits.append(p)
             await self.db.set_windows_sent(uid, time.time())
             if hits:
-                await self._send_digest(uid, hits, uid in quiet)
+                await self._send_digest(uid, hits)
 
-    async def _send_digest(self, uid: int, posts: list[dict], silent: bool):
+    async def _send_digest(self, uid: int, posts: list[dict]):
         from .api import _phone
         from .filters import merge_duplicates
         from .posts import trip_label
@@ -189,7 +187,7 @@ class Notifier:
                                                                          web_app=WebAppInfo(url=WEBAPP_URL))]])
         try:
             await self.bot.send_message(uid, "\n".join(lines), reply_markup=kb, parse_mode="HTML",
-                                        disable_web_page_preview=True, disable_notification=silent)
+                                        disable_web_page_preview=True)
         except TelegramForbiddenError:
             await self.db.set_active(uid, False)
         except Exception as e:  # noqa: BLE001

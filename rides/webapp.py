@@ -392,7 +392,7 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         return web.json_response(stats)
 
     async def reset(request):
-        """«Сбросить всё»: удалить все маршруты уведомлений, включить уведомления, выключить тихие часы."""
+        """«Сбросить всё»: удалить все маршруты уведомлений, включить уведомления, присылать сразу."""
         user = await auth(request)
         for r in await db.filter_rows(user["id"]):
             await db.delete_filter(user["id"], r["id"])

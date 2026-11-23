@@ -197,8 +197,6 @@ a{color:inherit;text-decoration:none}
       <div class="qh"><div class="field"><label>Вечером с</label><input type="time" id="n-w2f" value="17:00"></div><div class="field"><label>до</label><input type="time" id="n-w2t" value="21:00"></div></div>
       <p class="note" style="margin:0 14px 12px">Что придёт в другое время — пришлю одной сводкой в начале окна, только ещё актуальное. Второе окно не нужно — сотрите его время.</p>
     </div>
-    <button class="it" id="n-quiet"><div class="ic">🌙</div><div class="t"><b>Тихие часы</b><span id="n-quiet-sub">23:00 – 07:00 без звука</span></div><div class="sw"></div></button>
-    <div class="qh" id="n-quiet-times"><div class="field"><label>С</label><input type="time" id="n-qf" value="23:00"></div><div class="field"><label>До</label><input type="time" id="n-qt" value="07:00"></div></div>
     <div class="it"><div class="ic">🚫</div><div class="t"><b>Без перевозчиков</b><span>только частные водители и пассажиры</span></div><span class="ok">✓</span></div>
   </div>
 </section>
@@ -883,10 +881,6 @@ function renderNotify() {
   $('#n-active .sw').classList.toggle('on', me.active);
   const on = me.filters.filter(f => f.enabled).length;
   $('#n-active-sub').textContent = me.active ? (on ? `Маршрутов включено: ${on}` : 'Добавьте маршрут ниже') : 'Сейчас ничего не присылаю';
-  $('#n-quiet .sw').classList.toggle('on', me.quiet);
-  $('#n-quiet-sub').textContent = me.quiet ? `${me.quiet_from} – ${me.quiet_to} без звука` : 'Выключены — уведомления всегда со звуком';
-  $('#n-quiet-times').style.display = me.quiet ? 'flex' : 'none';
-  $('#n-qf').value = me.quiet_from; $('#n-qt').value = me.quiet_to;
   const ws = me.windows || [], win = ws.length > 0;
   $('#n-now .ok').style.visibility = win ? 'hidden' : 'visible';
   $('#n-win .ok').style.visibility = win ? 'visible' : 'hidden';
@@ -911,13 +905,6 @@ $('#n-routes').onclick = async e => {
   } catch (er) { toast(er.message) }
 };
 $('#n-active').onclick = async () => { haptic(); S.me.active = !S.me.active; renderNotify(); await api('settings', { method: 'POST', body: { active: S.me.active } }).catch(e => toast(e.message)) };
-$('#n-quiet').onclick = async () => { haptic(); S.me.quiet = !S.me.quiet; renderNotify(); await api('settings', { method: 'POST', body: { quiet: S.me.quiet } }).catch(e => toast(e.message)) };
-['#n-qf', '#n-qt'].forEach(id => $(id).onchange = async () => {
-  const f = $('#n-qf').value, t = $('#n-qt').value;
-  if (!f || !t) return;
-  S.me.quiet_from = f; S.me.quiet_to = t; renderNotify();
-  try { await api('settings', { method: 'POST', body: { quiet_from: f, quiet_to: t } }); toast(`🌙 Тихо с ${f} до ${t}`) } catch (e) { toast(e.message) }
-});
 async function saveWindows(ws, msg) {
   S.me.windows = ws; renderNotify();
   try { await api('settings', { method: 'POST', body: { windows: ws } }); if (msg) toast(msg) } catch (e) { toast(e.message) }
@@ -1103,7 +1090,7 @@ function tourSteps() {
     { el: $('#save-route'), t: '⭐ Сохраните маршрут', p: 'Бот сам пришлёт новую поездку в Telegram, как только она появится. Не нужно сидеть и обновлять.', skipIf: () => getComputedStyle($('#save-route')).visibility === 'hidden' },
     { el: $('#fab'), t: '📢 Не нашли?', p: pas ? 'Разместите заявку «Хочу поехать» — её увидят водители, и она уйдёт в группы.' : 'Разместите «Есть свободная машина» — её увидят пассажиры, и она уйдёт в группы.' },
     { el: $('#chat-btn'), t: '💬 Общий чат', p: 'Вопросы, пожелания, «кто едет вечером?» — пишите сюда, отвечу.' },
-    { el: $('#nav [data-tab="notify"]'), t: '🔔 Уведомления', p: 'Ваши маршруты и тихие часы — когда присылать без звука.' },
+    { el: $('#nav [data-tab="notify"]'), t: '🔔 Уведомления', p: 'Ваши маршруты и когда присылать: сразу или только утром и вечером.' },
     { el: $('#nav [data-tab="profile"]'), t: '👤 Профиль', p: 'Имя и телефон один раз — и заявки заполняются сами. Здесь же эта подсказка, если захотите посмотреть снова.' },
   ].filter(s => s && s.el && !(s.skipIf && s.skipIf()));
 }
