@@ -21,9 +21,9 @@ from .api import _item, _phone, _spec
 from .carrier import is_carrier
 from .db import DRIVER_ROLE, PASSENGER_ROLE, RidesDB, parse_windows
 from .filters import ROUTE, Filter, feed_key, matches, merge_duplicates, rank
-from .parsing import DRIVER, PASSENGER
+from .parsing import DRIVER, PASSENGER, parse_message
 from .places import PLACES, POPULAR, RO_NAMES, resolve_place
-from .posts import format_post, post_from_bot, post_to_parsed, viber_links
+from .posts import format_post, post_from_bot, post_from_group, post_to_parsed, viber_links
 from .timeparse import TZ, ago, trip_window
 
 log_ = logging.getLogger("rides.webapp")
@@ -213,6 +213,59 @@ async def publish_post(db: RidesDB, notifier, user: dict, b: dict) -> tuple[dict
 
 
 _DATE_IN_TEXT = re.compile(r"^((?:🚗 ЕДУ|🙋 ИЩУ МАШИНУ) )(?:СЕГОДНЯ|ЗАВТРА|В [А-Я]{2}) \d{1,2}\.\d{2}", re.M)
+
+
+CHAT_LABEL = "Чат Попутчиков"
+_ONLY_PHONE_RE = re.compile(r"^[\s+()\d-]{7,20}$")
+
+
+async def chat_to_post(db: RidesDB, notifier, msg: dict, username: str | None = None, notify: bool = True) -> dict | None:
+    """Сообщение из общего чата — в ленту, если это заявка («Еду завтра из Комрата в Кишинёв, 3 места»).
+    Отдельное сообщение с одним номером — дописываем его к последней заявке этого человека из чата."""
+    text = (msg.get("text") or "").strip()
+    uid = msg["user_id"]
+    if _ONLY_PHONE_RE.match(text) and len(re.sub(r"\D", "", text)) >= 8:
+        ph = re.sub(r"[^\d+]", "", text)[:20]
+        await db.pool.execute(
+            "UPDATE ride_posts SET phone=$1 WHERE author_id=$2 AND fingerprint LIKE 'c:%' AND phone IS NULL"
+            " AND ts > $3 AND ts <= $4", ph, uid, msg["ts"] - 1800, msg["ts"])
+        return None
+    p = parse_message(text)
+    if not p.places or p.kind not in (PASSENGER, DRIVER):
+        return None
+    post = post_from_group(p, chat=CHAT_LABEL, link=None, posted=datetime.fromtimestamp(msg["ts"], TZ),
+                           author_id=uid, username=username, name=msg.get("name"))
+    post["fingerprint"] = f"c:{msg['id']}"
+    if post["expires_at"] < time.time():
+        return None
+    if not _phone(post):   # номера в тексте нет — берём из профиля, если человек его указал
+        row = await db.user_row(uid) or {}
+        prof = row.get("profile")
+        prof = (json.loads(prof) if isinstance(prof, str) else prof) or {}
+        post["phone"] = (prof.get("phone") or "").strip() or None
+        post["author_username"] = post["author_username"] or row.get("username")
+    if await db.seen_recently(p.fingerprint, ts=msg["ts"]):
+        return None   # то же самое уже пришло из группы
+    saved = await db.save_post(post)
+    if not saved:
+        return None
+    await db.log_request(CHAT_LABEL, p, False)
+    if notify:
+        try:
+            await notifier.dispatch(saved)
+        except Exception:  # noqa: BLE001
+            log_.exception("чат → лента: рассылка")
+    log_.info("Чат → лента %s | %s → %s", p.kind, p.from_place, p.to_place)
+    return saved
+
+
+async def chat_backfill(db: RidesDB, notifier) -> None:
+    """При запуске: заявки, написанные в чат за 3 дня, — в ленту (повторно не добавятся: fingerprint c:<id>)."""
+    try:
+        for m in await db.chat_messages(days=3):
+            await chat_to_post(db, notifier, m)
+    except Exception:  # noqa: BLE001
+        log_.exception("чат → лента: разбор старых сообщений")
 
 
 def _redate(text: str | None, now: datetime) -> str:
@@ -649,6 +702,11 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         except (TypeError, ValueError):
             target = None
         m = await db.chat_add(user["id"], name[:40], text, target["id"] if target else None)
+        added = None
+        try:
+            added = await chat_to_post(db, notifier, m, user.get("username"))
+        except Exception:  # noqa: BLE001
+            log_.exception("чат → лента")
         await log(user["id"], "chat", {"len": len(text), "reply": bool(target)})
         from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
         from .posts import WEBAPP_URL
@@ -668,7 +726,7 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
             except Exception:  # noqa: BLE001
                 pass
         r = {"id": target["id"], "name": target["name"], "text": target["text"][:80], "me": False} if target else None
-        return web.json_response({"ok": True, "item": {**m, "own": True, "admin": user["id"] in ADMIN_IDS,
+        return web.json_response({"ok": True, "post": bool(added), "item": {**m, "own": True, "admin": user["id"] in ADMIN_IDS,
                                                        "reply": r}})
 
     async def chat_del(request):

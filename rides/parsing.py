@@ -62,11 +62,13 @@ _TIME_RE = re.compile(r"(?<![\d.])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d.])")
 _DATE_RE = re.compile(r"(?<![\d:])([0-3]?\d)[./]([01]?\d)(?:[./](\d{2,4}))?(?![\d:])")
 # «в 19 ч», «на 19 часов», «к 7 утра», «в 7 вечера», «la ora 8», «на 19»
 _TIME_WORD_RE = re.compile(
-    r"(?:\bв|\bво|\bна|\bк|\bla|\bora|\bpe la)\s+(?:ora\s+)?(\d{1,2})(?![\d:.])\s*"
+    r"(?:\bв|\bво|\bна|\bк|\bla|\bora|\bpe la)\s+(?:ora\s+)?(\d{1,2})(?:\s*[-–—]\s*\d{1,2})?(?![\d:.])\s*"
     r"(ч\b|час\w*|утра|вечера|веч\b|дня|ночи|ore\b|ora\b|dimineata|seara)?")
 _PHONE_RE = re.compile(r"(?:\+?373|\b0)[\s-]?\d{2}[\s-]?\d{2,3}[\s-]?\d{2,3}[\s-]?\d{0,3}")
 _PEOPLE_RE = re.compile(r"(\d)\s*(?:чел|человек|пассаж|pers|persoan|oameni)")
 _SEATS_RE = re.compile(r"(\d)\s*(?:мест|места|место|locur|loc\b)")
+# «есть два места», «есть одно место» — свободные места словами
+_SEATS_WORD_RE = re.compile(r"\bесть\s+(одн\w*|дв[ае]|три|четыре)\s+мест")
 # «Нужно 1 место», «нужно место», «ищу 2 места», «caut 1 loc» — это пассажир, а не свободные места
 # Между «нужно» и «места» бывают слова: «Нужно сегодня из Кишинева в Тирасполь 2 места», «нужно одно место»
 # (но не «нужны попутчики, есть 3 места» — это водитель).
@@ -214,7 +216,7 @@ def _when(norm: str, p: Parsed):
     if not p.time:
         for m in _TIME_WORD_RE.finditer(norm):
             hour, suffix = int(m.group(1)), m.group(2) or ""
-            after = norm[m.end(1):m.end(1) + 12]
+            after = norm[m.end():m.end() + 12] if not suffix else ""
             if not suffix and re.match(r"\s*(?:чел|человек|мест|пассаж|pers|loc|лей|lei|€|\$|евро)", after):
                 continue  # «на 2 человека», «в 3 места» — это не время
             if hour > 23:
@@ -285,6 +287,10 @@ def parse_message(text: str) -> Parsed:
         m = _SEATS_RE.search(norm)
         if m:
             p.seats = int(m.group(1))
+        else:
+            m = _SEATS_WORD_RE.search(norm)
+            if m:
+                p.seats = _num(m.group(1))
 
     # «Может кто-то завтра подвезти…», «кто сможет подбросить» — просьба пассажира, даже со словами между
     ask = re.search(r"\bкто[\s-]*(?:то|нибудь)?\b[^.!?\n]{0,40}?\b(?:подвез|подвест|подброс|подкин|возьм[её]т|забер[её]т)", norm)
@@ -292,6 +298,8 @@ def parse_message(text: str) -> Parsed:
     if ask and p.seats and not p.people:
         p.people, p.seats = p.seats, None   # «1 место» здесь — сколько нужно, а не свободные места
     drv_score = sum(kw in norm for kw in _DRIVER_KW) + (1 if p.seats else 0)
+    if not pass_score and re.search(r"(?<!кто )\bеду\b", norm):
+        drv_score += 1   # «Еду 02.12 в Москву», «Еду сегодня Чадыр — Бендеры» — водитель
     ad_score = sum(kw in norm for kw in _AD_KW) + len(_PHONE_RE.findall(norm))
     p.is_ad = ad_score >= 2 or (ad_score >= 1 and len(text) > 300)
 

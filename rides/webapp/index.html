@@ -685,7 +685,7 @@ $('#chat-send').onclick = async () => {
   const el = $('#chat-in'), text = el.value.trim();
   if (!text) return;
   haptic('medium');
-  try { const r = await api('chat', { method: 'POST', body: { text, reply_to: C.reply ? C.reply.id : null } }); C.items.push(r.item); el.value = ''; el.style.height = 'auto'; store.set('chat_seen', r.item.id); setReply(null); C.shown = false; renderChat(); renderChatBadge() }
+  try { const r = await api('chat', { method: 'POST', body: { text, reply_to: C.reply ? C.reply.id : null } }); C.items.push(r.item); el.value = ''; el.style.height = 'auto'; store.set('chat_seen', r.item.id); setReply(null); C.shown = false; renderChat(); renderChatBadge(); if (r.post) toast('✅ Заявка добавлена в поиск — её увидят водители и пассажиры') }
   catch (e) { toast(e.message) }
 };
 $('#chat-list').onclick = async e => {
