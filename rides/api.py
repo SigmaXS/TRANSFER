@@ -17,7 +17,7 @@ from aiohttp import web
 from .db import RidesDB
 from .filters import ROUTE, Filter, feed_key, matches, merge_duplicates, rank
 from .parsing import DRIVER, PASSENGER
-from .places import PLACES, POPULAR, RO_NAMES, resolve_place
+from .places import PLACES, POPULAR, REGION_PLACES, RO_NAMES, resolve_place
 from .posts import post_to_parsed, viber_group_link
 from .timeparse import TZ, trip_label
 
@@ -92,7 +92,7 @@ def make_api(app: web.Application, db: RidesDB) -> None:
     async def places(request: web.Request):
         check(request)
         return web.json_response({"popular": POPULAR, "all": sorted(PLACES),
-                                  "ro": {k: v for k, v in RO_NAMES.items() if k in PLACES}})
+                                  "ro": {k: v for k, v in RO_NAMES.items() if k in PLACES}, "regions": list(REGION_PLACES)})
 
     async def rides(request: web.Request):
         check(request)

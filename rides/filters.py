@@ -3,7 +3,7 @@ import os
 from dataclasses import dataclass
 
 from .parsing import Parsed
-from .places import EU, MD, PMR, RU, UA, direction_label, distance_km, region_of
+from .places import EU, MD, PMR, REGION_PLACES, RU, UA, direction_label, distance_km, in_region, region_of
 
 ALL, MOLDOVA, PMR_ONLY, UKRAINE, EUROPE, ROUTE = "all", "md", "pmr", "ua", "eu", "route"
 
@@ -73,6 +73,10 @@ def spec_matches(spec: str | None, place: str | None) -> bool | None:
         return region_of(place) == REGION_SPECS[spec]
     if place == spec:
         return True
+    if spec in REGION_PLACES:          # ищут «в Гагаузию» — подходит любой город Гагаузии
+        return in_region(spec, place)
+    if place in REGION_PLACES:         # написали «в ПМР» — видят все, кто едет в Тирасполь, Бендеры…
+        return in_region(place, spec)
     d = distance_km(spec, place)
     return d is not None and d <= NEARBY_KM
 

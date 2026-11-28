@@ -768,7 +768,7 @@ function renderSheet() {
   }
   const rows = [];
   if (sheetAny && !q) rows.push(`<button class="it" data-place=""><div class="ic">🌍</div><div class="t"><b>Любой город</b><span>все направления</span></div></button>`);
-  for (const p of list) rows.push(`<button class="it" data-place="${esc(p)}"><div class="ic">📍</div><div class="t"><b>${esc(p)}</b>${S.places.ro[p] ? `<span>${esc(S.places.ro[p])}</span>` : ''}</div></button>`);
+  for (const p of list) rows.push(`<button class="it" data-place="${esc(p)}"><div class="ic">${(S.places.regions || []).includes(p) ? '🗺️' : '📍'}</div><div class="t"><b>${esc(p)}</b>${S.places.ro[p] ? `<span>${esc(S.places.ro[p])}</span>` : ''}</div></button>`);
   if (q && !list.length) rows.push(`<button class="it" data-place="${esc($('#sh-q').value.trim())}"><div class="ic">✏️</div><div class="t"><b>${esc($('#sh-q').value.trim())}</b><span>как написано</span></div></button>`);
   $('#sh-list').innerHTML = rows.join('');
 }

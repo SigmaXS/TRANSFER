@@ -22,7 +22,7 @@ from .carrier import is_carrier
 from .db import DRIVER_ROLE, PASSENGER_ROLE, RidesDB, parse_windows
 from .filters import ROUTE, Filter, feed_key, matches, merge_duplicates, rank
 from .parsing import DRIVER, PASSENGER, parse_message
-from .places import PLACES, POPULAR, RO_NAMES, resolve_place
+from .places import PLACES, POPULAR, REGION_PLACES, RO_NAMES, resolve_place
 from .posts import format_post, post_from_bot, post_from_group, post_to_parsed, viber_links
 from .timeparse import TZ, ago, trip_window
 
@@ -370,7 +370,7 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
 
     async def places(_request):
         return web.json_response({"popular": POPULAR, "all": sorted(PLACES),
-                                  "ro": {k: v for k, v in RO_NAMES.items() if k in PLACES}})
+                                  "ro": {k: v for k, v in RO_NAMES.items() if k in PLACES}, "regions": list(REGION_PLACES)})
 
     async def set_role(request):
         user = await auth(request)
