@@ -24,7 +24,7 @@ from .filters import ROUTE, Filter, feed_key, matches, merge_duplicates, rank
 from .parsing import DRIVER, PASSENGER, parse_message
 from .places import PLACES, POPULAR, REGION_PLACES, RO_NAMES, resolve_place
 from .posts import format_post, post_from_bot, post_from_group, post_to_parsed, viber_links
-from .timeparse import TZ, ago, trip_window
+from .timeparse import TZ, ago, trip_label, trip_window
 
 log_ = logging.getLogger("rides.webapp")
 
@@ -99,7 +99,8 @@ def _tg_links(p: dict) -> dict:
 
 # «Часто ездит»: сколько поездок за 30 дней было с этого номера (кэш на час)
 FREQ_STAR = 10
-_freq: dict = {"at": 0.0, "map": {}}
+_freq: dict = {"at": 0.0, "map": {}, "all": {}}
+OFTEN_TRIPS = 5    # «часто ездит» для блока прошедших: столько поездок за 30 дней с одного номера
 
 
 def _phone_key(ph: str | None) -> str | None:
@@ -119,6 +120,7 @@ async def refresh_freq(db: RidesDB) -> None:
                 trips.setdefault(key, set()).add(
                     (datetime.fromtimestamp(p["ts"], TZ).date(), p.get("from_place"), p.get("to_place")))
         _freq["map"] = {k: len(v) for k, v in trips.items() if len(v) >= FREQ_STAR}
+        _freq["all"] = {k: len(v) for k, v in trips.items()}
     except Exception as e:  # noqa: BLE001 — значок не критичен
         log_.warning("Частота поездок: %s", e)
 
@@ -403,22 +405,31 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
             counts[key] = counts.get(key, 0) + 1
         posts = [p for p in base if _day_ok(p, day)]
         now = time.time()
+        for p in posts:   # без телефона, @имени и ссылки — связаться можно только в группе: ниже в списке
+            p["_nocontact"] = not (_phone(p) or p.get("author_username") or p.get("link")
+                                   or (p.get("source") == "bot" and p.get("author_id")))
         posts.sort(key=lambda p: feed_key(p, rank(f, post_to_parsed(p)) if f is not None else 0, now))
         items = [_card(p) for p in posts]
         for it, p in zip(items, posts):
             it["own"] = p.get("author_id") == user["id"]
-        # Мало актуальных по маршруту — добавляем тех, кто ездит здесь часто (прошедшие объявления)
-        if f is not None and f.from_place and f.to_place and len(items) < MIN_RESULTS and day in ("all", "today"):
+        # Прошедшие объявления тех, кто ездит здесь часто (5+ поездок за месяц с одного номера) —
+        # отдельным свёрнутым блоком «Сейчас не едут, но часто ездят»
+        if f is not None and f.from_place and f.to_place and day in ("all", "today"):
             seen = {it.get("phone") for it in items if it.get("phone")}
+            added = 0
             for p in await db.recent_posts(kind):
                 if is_carrier(p) or rank(f, post_to_parsed(p)) > 1:
                     continue
                 ph = _phone(p)
-                if not ph or ph in seen:
+                if not ph or ph in seen or _freq["all"].get(_phone_key(ph) or "", 0) < OFTEN_TRIPS:
                     continue
                 seen.add(ph)
-                items.append(_card(p, stale=True))
-                if len(items) >= MIN_RESULTS + 3:
+                it = _card(p, stale=True)
+                it["last"] = trip_label(p["trip_at"], p["has_time"], p.get("when_label"))
+                it["trips"] = _freq["all"].get(_phone_key(ph) or "", 0)
+                items.append(it)
+                added += 1
+                if added >= 8:
                     break
         await log(user["id"], "search", {"mode": kind, "from": frm or "", "to": to or "", "day": day,
                                           "found": sum(1 for it in items if not it["stale"])})
@@ -678,11 +689,14 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         admin_ids = ADMIN_IDS
         msgs = await db.chat_messages()
         by_id = {m["id"]: m for m in msgs}
+        contacts = await db.users_contacts(list({m["user_id"] for m in msgs}))
         items = []
         for m in msgs:
             r = by_id.get(m.get("reply_to"))
             items.append({"id": m["id"], "ts": m["ts"], "name": m["name"], "text": m["text"],
                           "own": m["user_id"] == user["id"], "admin": m["user_id"] in admin_ids,
+                          "phone": (contacts.get(m["user_id"]) or {}).get("phone"),
+                          "tg": (contacts.get(m["user_id"]) or {}).get("username"),
                           "reply": {"id": r["id"], "name": r["name"], "text": r["text"][:80],
                                     "me": r["user_id"] == user["id"]} if r else None})
         return web.json_response({"items": items, "can_delete": user["id"] in ADMIN_IDS})

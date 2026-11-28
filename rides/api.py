@@ -70,6 +70,7 @@ def _item(p: dict) -> dict:
         "text": (p.get("text") or "")[:1000],
         "comment": p.get("comment"),
         "phone": _phone(p),
+        "phone_old": bool(p.get("phone_old")),
         "telegram": p.get("author_username"),
         # «Viber» вместо имени — это не имя (скрипт не нашёл автора)
         "author": None if (p.get("author_name") or "").strip().lower() in ("viber", "вайбер", "") else p.get("author_name"),

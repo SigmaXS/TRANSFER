@@ -94,6 +94,8 @@ ALTER TABLE ride_posts ADD COLUMN IF NOT EXISTS edited BOOLEAN DEFAULT FALSE;
 -- 📦 ищут, кто отвезёт посылку; guess — какой конец маршрута угадан по группе ('from' / 'to')
 ALTER TABLE ride_posts ADD COLUMN IF NOT EXISTS parcel BOOLEAN DEFAULT FALSE;
 ALTER TABLE ride_posts ADD COLUMN IF NOT EXISTS guess TEXT;
+-- Номер взят из прошлой заявки того же автора в той же группе
+ALTER TABLE ride_posts ADD COLUMN IF NOT EXISTS phone_old BOOLEAN DEFAULT FALSE;
 
 -- Общий чат в Mini App (пожелания, вопросы), по дням
 CREATE TABLE IF NOT EXISTS ride_chat (
@@ -165,7 +167,7 @@ CREATE TABLE IF NOT EXISTS ride_requests (
 POST_FIELDS = ("ts", "source", "chat", "link", "kind", "from_place", "to_place", "places",
                "trip_at", "expires_at", "has_time", "when_label", "people", "seats", "is_ad",
                "text", "comment", "author_id", "author_username", "author_name", "phone",
-               "fingerprint", "parcel", "guess")
+               "fingerprint", "parcel", "guess", "phone_old")
 
 
 @dataclass
@@ -616,6 +618,23 @@ class RidesDB:
             await self.pool.execute("UPDATE ride_chat SET deleted=TRUE WHERE id=$1", msg_id)
         else:
             await self.pool.execute("UPDATE ride_chat SET deleted=TRUE WHERE id=$1 AND user_id=$2", msg_id, user_id)
+
+    async def author_posts(self, name: str, chat: str, days: int = 30) -> list[dict]:
+        """Прошлые заявки автора с тем же именем в той же группе — чтобы найти его номер."""
+        rows = await self.pool.fetch(
+            "SELECT phone, text FROM ride_posts WHERE author_name=$1 AND chat=$2 AND ts > $3 ORDER BY ts DESC LIMIT 30",
+            name, chat, time.time() - days * DAY)
+        return [dict(r) for r in rows]
+
+    async def users_contacts(self, ids: list[int]) -> dict[int, dict]:
+        """Для чата: @имя и телефон из профиля авторов сообщений."""
+        rows = await self.pool.fetch("SELECT user_id, username, profile FROM ride_users WHERE user_id = ANY($1)", ids)
+        out = {}
+        for r in rows:
+            prof = r["profile"]
+            prof = (json.loads(prof) if isinstance(prof, str) else prof) or {}
+            out[r["user_id"]] = {"username": r["username"], "phone": (prof.get("phone") or "").strip() or None}
+        return out
 
     async def recent_posts(self, kind: str, days: int = KEEP_DAYS, limit: int = 1000) -> list[dict]:
         """Уже прошедшие объявления за последние дни: сначала самые свежие."""

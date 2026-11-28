@@ -61,6 +61,22 @@ def _groups() -> list[str]:
     return [_norm(g) for g in raw.split(",") if _norm(g)]
 
 
+# Склейка двух сообщений Viber: «…100р. Екатерина Булычева На вторник 24 ноября в 06:15…»
+_GLUE_RE = re.compile(r"(?<=[.!?)\d])\s+([А-ЯЁ][а-яё]{2,}(?:\s+[А-ЯЁ][а-яё]{2,})?)\s+(?=[А-ЯЁ0-9])")
+
+
+def split_glued(body: str) -> list[tuple[str | None, str]]:
+    """Делит текст, если в нём два сообщения подряд: имя автора посреди текста, и обе части — заявки с городами."""
+    for m in _GLUE_RE.finditer(body):
+        name = m.group(1)
+        if find_places(name) or name.lower().split()[0] in ("на", "в", "из", "есть", "нужно", "выезд", "еду"):
+            continue
+        first, rest = body[:m.start()].strip(), body[m.end():].strip()
+        if len(first) >= 15 and len(rest) >= 15 and parse_message(first).places and parse_message(rest).places:
+            return [(None, first)] + [(n or name, t) for n, t in split_glued(rest)]
+    return [(None, body)]
+
+
 def split_sender(title: str, text: str) -> tuple[str, str | None, str]:
     """(группа, автор, сообщение) из заголовка и текста уведомления."""
     group, sender = title.strip(), None
@@ -72,6 +88,25 @@ def split_sender(title: str, text: str) -> tuple[str, str | None, str]:
             sender, group = (x.strip() for x in group.split(sep, 1))
             break
     return group, sender, (text or "").strip()
+
+
+_JUNK_NAMES = {"viber", "вайбер", "овые", "новые"}
+
+
+async def fill_old_phone(db: RidesDB, post: dict) -> None:
+    """Телефона в заявке нет — берём номер из прошлой заявки этого же автора в этой же группе."""
+    from .api import _phone
+    name = (post.get("author_name") or "").strip()
+    if _phone(post) or not name or name.lower() in _JUNK_NAMES or len(name) < 3:
+        return
+    try:
+        for old in await db.author_posts(name, post["chat"]):
+            ph = _phone(old)
+            if ph:
+                post["phone"], post["phone_old"] = ph, True
+                return
+    except Exception:  # noqa: BLE001
+        log.exception("номер из прошлой заявки")
 
 
 async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
@@ -86,6 +121,11 @@ async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
     # Без неё одинаковые пересылки из разных групп ещё и склеиваются как дубли.
     body = re.sub(r"^\W*пересл\w*[^\n]*?(?:;[^;\n]*;|\n)\s*", "", body, flags=re.I).strip()
     sender, body = _fix_sender(sender, body)
+    parts = split_glued(body)
+    if len(parts) > 1:   # два сообщения в одном — каждое отдельно
+        res = [await process(db, notifier, title, f"{n or sender}: {t}" if (n or sender) else t, posted_ts, history)
+               for n, t in parts]
+        return {"ok": all(r.get("ok") for r in res), "split": len(res), "items": res}
     if len(body) < 6:
         return {"ok": True, "skipped": "empty"}
     p = parse_message(body)
@@ -103,6 +143,7 @@ async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
         return {"ok": True, "skipped": "expired"}
     if await db.seen_recently(p.fingerprint, ts=posted_ts):
         return {"ok": True, "skipped": "duplicate"}
+    await fill_old_phone(db, post)
     saved = await db.save_post(post)
     if not saved:
         return {"ok": True, "skipped": "duplicate"}

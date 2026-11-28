@@ -79,10 +79,13 @@ a{color:inherit;text-decoration:none}
 .lbl button{font-style:normal;color:var(--acc);text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:600}
 .card{background:var(--sur);border:1px solid var(--line);border-radius:18px;padding:13px 14px;margin-bottom:10px;display:block;width:100%;text-align:left}
 .card.stale{opacity:.78}
-.ct{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.oldblk{margin:6px 0 14px}.oldblk summary{list-style:none;cursor:pointer;padding:12px 14px;border-radius:14px;background:var(--sur);border:1px solid var(--line);color:var(--tx2);font-size:14px;font-weight:600}
+.oldblk summary::-webkit-details-marker{display:none}.oldblk summary i{font-style:normal;color:var(--mut);margin-left:6px}.oldblk[open] summary{margin-bottom:10px}
+.msg .who.tap{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.ct{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:8px}
 .tag{font-size:11px;font-weight:700;padding:4px 8px;border-radius:8px;white-space:nowrap}
 .tag.car{background:var(--okbg);color:var(--ok)}.tag.pas{background:var(--sur3);color:var(--cyan)}.tag.old{background:#22262e;color:var(--mut)}.tag.mine{background:var(--accdim);color:var(--acc)}
-.time{margin-left:auto;font-size:15px;font-weight:800;color:var(--acc);white-space:nowrap}
+.time{margin-left:auto;font-size:15px;font-weight:800;color:var(--acc);text-align:right}
 .time.m{color:var(--mut);font-size:13px;font-weight:600}
 .rt{font-size:16px;font-weight:700;margin-bottom:4px}
 .meta{font-size:12px;color:var(--mut);display:flex;gap:4px;flex-wrap:wrap}
@@ -396,14 +399,14 @@ function renderDays() {
 // ---------- карточки ----------
 function cardTag(it) {
   if (it.own) return `<span class="tag mine">⭐ Ваше</span>`;
-  if (it.stale) return `<span class="tag old">🕓 Ездит часто</span>`;
+  if (it.stale) return `<span class="tag old">🕓 Ездит часто${it.trips ? ' · ' + it.trips + ' ' + plural(it.trips, 'поездка', 'поездки', 'поездок') + ' за месяц' : ''}</span>`;
   if (it.parcel && it.kind !== 'driver') return `<span class="tag pas">📦 Посылка</span>`;
   if (it.kind === 'driver') return `<span class="tag car">🚗 Свободная машина${it.seats ? ' · ' + it.seats + ' ' + plural(it.seats, 'место', 'места', 'мест') : ''}</span>`;
   return `<span class="tag pas">🙋 Ищет машину${it.people ? ' · ' + it.people + ' чел.' : ''}</span>`;
 }
 function plural(n, a, b, c) { n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c }
 function cardTime(it) {
-  if (it.stale) return `<span class="time m">${esc(it.ago)}</span>`;
+  if (it.stale) return `<span class="time m">последний раз: ${esc(it.last || it.ago)}</span>`;
   const w = it.when || '';
   if (it.has_time && w.startsWith('сегодня')) return `<span class="time">${esc(it.time)}</span>`;
   return `<span class="time${it.has_time ? '' : ' m'}">${esc(w)}</span>`;
@@ -413,8 +416,15 @@ const who = it => it.author || (it.telegram ? '@' + it.telegram : '');
 function groupBtn(it) {
   if (it.telegram) return `<a class="btn" data-act="tg" data-u="${esc(it.telegram)}">✉️ Написать</a>`;
   if (it.msg_link) return `<a class="btn" data-act="url" data-url="${esc(it.msg_link)}">💬 Сообщение</a>`;
-  if (it.group_link) return `<a class="btn${it.group_kind === 'viber' ? ' v' : ''}" data-act="url" data-url="${esc(it.group_link)}">🔗 Группа</a>`;
+  if (it.group_link && it.group_kind === 'viber') return `<a class="btn v" data-act="vfind" data-url="${esc(it.group_link)}" data-q="${esc(findSnippet(it))}">🔍 Найти в группе</a>`;
+  if (it.group_link) return `<a class="btn" data-act="url" data-url="${esc(it.group_link)}">🔗 Группа</a>`;
   return '';
+}
+// Кусок текста заявки для поиска в Viber: копируем, открываем группу, там 🔍 → вставить
+function findSnippet(it) {
+  const t = (it.text || '').replace(/\s+/g, ' ').trim();
+  const words = t.split(' ').filter(w => w.length > 2 && !/^\+?\d/.test(w));
+  return words.slice(0, 4).join(' ') || t.slice(0, 30);
 }
 function cardHtml(it, i) {
   const text = (it.text || it.comment || '').trim();
@@ -423,12 +433,16 @@ function cardHtml(it, i) {
   const meta = [who(it), it.source_label, also, it.ago].filter(Boolean).map(esc).join(' · ');
   const call = it.phone ? `<a class="btn y" data-act="call" data-ph="${esc(it.phone)}">📞 Позвонить</a>` : '';
   const acts = call + groupBtn(it);
+  const onlyGroup = !it.phone && !it.telegram && !it.msg_link && !it.own
+    ? `<div class="badge">💬 Телефона нет — ответить можно только в группе${it.source ? ' «' + esc(it.source.replace(/^Viber · /, '')) + '»' : ''}</div>` : '';
+  const oldPh = it.phone && it.phone_old ? `<div class="badge">📞 номер из прошлой заявки этого автора</div>` : '';
   return `<div class="card${it.stale ? ' stale' : ''}" data-i="${i}">
     <div class="ct">${cardTag(it)}${cardTime(it)}</div>
     <div class="rt">${esc(routeOf(it))}</div><div class="meta">${meta}</div>
     ${it.badge ? `<div class="badge">${esc(it.badge.icon + ' ' + it.badge.text)}</div>` : ''}
     ${it.guess ? `<div class="badge">❔ ${it.guess === 'from' ? 'откуда' : 'куда'} не написано — возможно, уточните</div>` : ''}
     ${short ? `<div class="txt">${esc(short)}</div>` : '<div style="height:10px"></div>'}
+    ${oldPh}${onlyGroup}
     ${acts ? `<div class="acts">${acts}</div>` : ''}
     <div class="more">Подробнее<span>${!it.own && typeof it.id === 'number' ? '<button class="rep" data-act="report" aria-label="Пожаловаться">⚠️ Не так?</button>' : ''}›</span></div></div>`;
 }
@@ -449,6 +463,7 @@ document.addEventListener('click', e => {
   else if (act === 'copy') copy(pretty(a.dataset.ph), 'Номер скопирован');
   else if (act === 'tg') openUrl('https://t.me/' + a.dataset.u);
   else if (act === 'url') openUrl(a.dataset.url);
+  else if (act === 'vfind') { copy(a.dataset.q, '📋 Скопировано: вставьте в 🔍 поиск группы'); setTimeout(() => openUrl(a.dataset.url), 700) }
   else if (act === 'report') { const c = a.closest('.card'); const it = c && S.items[+c.dataset.i]; if (it) reportPost(it) }
 }, true);
 
@@ -500,7 +515,11 @@ async function loadRides() {
     const b = $('#all-days'); if (b) b.onclick = () => { S.day = 'all'; renderDays(); loadRides() };
     return;
   }
-  $('#list').innerHTML = r.items.map(cardHtml).join('');
+  const liveHtml = r.items.map((it, i) => it.stale ? '' : cardHtml(it, i)).join('');
+  const old = r.items.map((it, i) => it.stale ? cardHtml(it, i) : '').join('');
+  const nOld = r.items.length - live;
+  $('#list').innerHTML = (liveHtml || (nOld ? '<div class="empty"><b>Сейчас никого 🤷</b>Ниже — кто ездит здесь часто, можно позвонить.</div>' : ''))
+    + (nOld ? `<details class="oldblk"${live ? '' : ' open'}><summary>🕓 Сейчас не едут, но часто ездят. Можно позвонить <i>${nOld}</i></summary>${old}</details>` : '');
 }
 $('#list').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openDetail(S.items[+c.dataset.i]) });
 $('#seg-mode').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.mode === S.mode) return; haptic(); S.mode = b.dataset.mode; loadRides() };
@@ -657,7 +676,7 @@ function renderChat() {
     const del = (m.own || C.canDel) ? `<button data-cdel="${m.id}">✕</button>` : '';
     const rep = m.own ? '' : `<button data-creply="${m.id}">↩ Ответить</button>`;
     const q = m.reply ? `<button class="rq" data-cgo="${m.reply.id}"><b>${m.reply.me ? 'Вам' : esc(m.reply.name)}</b>${esc(m.reply.text)}</button>` : '';
-    html += `<div class="msg${m.own ? ' own' : ''}${m.reply && m.reply.me && !m.own ? ' tome' : ''}" id="cm${m.id}">${m.own ? '' : `<div class="who">${esc(m.name)}${m.admin ? '<em>· админ</em>' : ''}</div>`}${q}${esc(m.text)}<div class="tm">${ktime(m.ts)}${rep}${del}</div></div>`;
+    html += `<div class="msg${m.own ? ' own' : ''}${m.reply && m.reply.me && !m.own ? ' tome' : ''}" id="cm${m.id}">${m.own ? '' : `<div class="who${m.phone || m.tg ? ' tap' : ''}" data-cwho="${m.id}">${esc(m.name)}${m.admin ? '<em>· админ</em>' : ''}</div>`}${q}${esc(m.text)}<div class="tm">${ktime(m.ts)}${rep}${del}</div></div>`;
   }
   $('#chat-list').innerHTML = html || `<div class="empty"><b>Пока тихо</b>Напишите пожелание или спросите, кто едет — ответят здесь.</div>`;
   if (C.goto && $('#cm' + C.goto)) { const el = $('#cm' + C.goto); el.scrollIntoView({ block: 'center' }); el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 1600);
@@ -677,6 +696,20 @@ async function loadChat() {
   const lastId = C.items.length ? C.items[C.items.length - 1].id : 0;
   if (S.overlays[S.overlays.length - 1] === 'o-chat') { store.set('chat_seen', lastId); renderChat() }
   renderChatBadge();
+}
+// Связаться с автором сообщения: позвонить, Viber, Telegram
+function contactPerson(m) {
+  haptic();
+  const acts = {
+    call: () => { const go = `${location.origin}/app/go?t=tel&n=${encodeURIComponent(intl(m.phone))}`; if (tg && tg.openLink) tg.openLink(go); else location.href = go },
+    viber: () => { const go = `${location.origin}/app/go?t=viber&n=${encodeURIComponent(intl(m.phone))}`; if (tg && tg.openLink) tg.openLink(go); else location.href = go },
+    tg: () => openUrl(m.tg ? 'https://t.me/' + m.tg : 'https://t.me/' + intl(m.phone)),
+  };
+  const btns = [];
+  if (m.phone) btns.push({ id: 'call', type: 'default', text: '📞 Позвонить' }, { id: 'viber', type: 'default', text: '💜 Viber' });
+  btns.push({ id: 'tg', type: 'default', text: '✈️ Telegram' });
+  if (tg && tg.showPopup) tg.showPopup({ title: m.name, message: m.phone ? pretty(m.phone) : 'Написать в Telegram', buttons: btns.slice(0, 3) }, id => id && acts[id] && acts[id]());
+  else (m.phone ? acts.call : acts.tg)();
 }
 function setReply(m) {
   C.reply = m || null;
@@ -716,6 +749,7 @@ $('#chat-send').onclick = async () => {
 $('#chat-list').onclick = async e => {
   const rp = e.target.closest('[data-creply]'); if (rp) { haptic(); return setReply(C.items.find(m => m.id === +rp.dataset.creply)) }
   const go = e.target.closest('[data-cgo]'); if (go) { C.goto = +go.dataset.cgo; return renderChat() }
+  const w = e.target.closest('[data-cwho]'); if (w) { const m = C.items.find(x => x.id === +w.dataset.cwho); if (m && (m.phone || m.tg)) contactPerson(m); return }
   const b = e.target.closest('[data-cdel]'); if (!b) return;
   try { await api('chat/' + b.dataset.cdel, { method: 'DELETE' }); C.items = C.items.filter(m => m.id !== +b.dataset.cdel); renderChat() } catch (er) { toast(er.message) }
 };

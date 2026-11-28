@@ -207,6 +207,9 @@ class Watcher:
                                username=getattr(sender, "username", None), name=name)
         if not notify and post["expires_at"] < time.time():
             return  # старая заявка, уже неактуальна
+        if not post.get("author_username"):   # без @имени и телефона — номер из прошлой заявки автора
+            from .ingest import fill_old_phone
+            await fill_old_phone(self.db, post)
         saved = await self.db.save_post(post)
         if saved and notify:
             sent = await self.notifier.dispatch(saved)

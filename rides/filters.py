@@ -130,7 +130,7 @@ def feed_key(post: dict, r: int, now: float):
         bucket, t = (0, post["trip_at"]) if post["trip_at"] >= now - 1800 else (1, -post["trip_at"])
     else:
         bucket, t = 2, -(post.get("ts") or 0)
-    return group, bool(post.get("guess")), day, bucket, t, r   # угаданный маршрут («ПМР? →») — ниже точных
+    return group, bool(post.get("guess")), bool(post.get("_nocontact")), day, bucket, t, r   # угаданный маршрут («ПМР? →») — ниже точных
 
 
 def _words(text: str | None) -> set[str]:
