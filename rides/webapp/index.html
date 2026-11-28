@@ -165,6 +165,10 @@ a{color:inherit;text-decoration:none}
 .msg.own{margin-left:auto;border-radius:14px 14px 4px 14px;background:var(--accdim);border-color:#6a5717}
 .msg .who{font-size:11.5px;font-weight:700;color:var(--acc);margin-bottom:2px}.msg .who em{font-style:normal;color:var(--cyan);font-weight:600;margin-left:4px}
 .msg .tm{font-size:10.5px;color:var(--mut);text-align:right;margin-top:2px}.msg .tm button{color:var(--mut);margin-left:8px;font-size:11px}
+.chatreg{position:fixed;left:0;right:0;bottom:0;background:var(--nav);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));z-index:22}
+.chatreg p{margin:0 0 10px;font-size:13.5px;color:var(--tx2)}.chatreg .row{display:flex;gap:8px;margin-bottom:8px}
+.chatreg input{flex:1;min-width:0;background:var(--sur);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none;font-size:15px}
+.chatreg .btn{width:100%}
 .chatbar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:flex-end;background:var(--nav);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));z-index:21}
 .chatbar textarea{flex:1;min-width:0;background:var(--sur);border:1px solid var(--line);border-radius:14px;padding:10px 12px;resize:none;outline:none;font-size:15px;max-height:120px}
 .chatbar button{width:44px;height:44px;border-radius:12px;background:var(--acc);color:var(--onacc);font-size:18px;font-weight:800;flex:none}
@@ -261,6 +265,9 @@ a{color:inherit;text-decoration:none}
 <section class="over" id="o-chat">
   <div class="hdr"><div class="logo">💬</div><div class="t"><b>Чат попутчиков</b><span>Пожелания, вопросы, кто куда едет</span></div></div>
   <div id="chat-list"></div>
+  <div class="chatreg" id="chat-reg" hidden><p>Чтобы писать в чат, укажите имя и телефон — так с вами смогут связаться попутчики.</p>
+    <div class="row"><input id="cr-name" placeholder="Имя" autocomplete="name" maxlength="40"><input id="cr-phone" type="tel" inputmode="tel" placeholder="Телефон" maxlength="20"></div>
+    <button class="btn y big" id="cr-save">✅ Сохранить и писать</button></div>
   <div class="chatbar"><div class="rbar" id="chat-rbar"><span></span><button id="chat-rx">✕</button></div><textarea id="chat-in" rows="1" maxlength="500" placeholder="Сообщение…"></textarea><button id="chat-send">➤</button></div>
 </section>
 
@@ -332,7 +339,7 @@ async function api(path, opts = {}) {
   const r = await fetch('/app/api/' + path, { ...opts, headers: { 'Content-Type': 'application/json', 'X-Init-Data': tg ? tg.initData : '', ...(opts.headers || {}) },
                                             body: opts.body ? JSON.stringify(opts.body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || 'Ошибка ' + r.status), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Ошибка ' + r.status), { status: r.status, need: !!j.need_profile });
   return j;
 }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1800) }
@@ -674,8 +681,23 @@ function setReply(m) {
   if (m) { $('#chat-rbar span').innerHTML = `↩ Ответ <b>${esc(m.name)}</b>: ${esc(m.text.slice(0, 60))}`; $('#chat-in').focus() }
 }
 $('#chat-rx').onclick = () => setReply(null);
+// Писать в чат можно только с именем и телефоном (админу — без)
+const chatReady = () => { const p = P(); return (S.me && S.me.is_admin) || (!!(p.name || '').trim() && (p.phone || '').replace(/\D/g, '').length >= 8) };
+function renderChatReg() {
+  const need = !chatReady();
+  $('#chat-reg').hidden = !need; $('.chatbar').style.display = need ? 'none' : '';
+  if (need) { const p = P(); $('#cr-name').value = $('#cr-name').value || p.name || (S.me && S.me.name) || ''; $('#cr-phone').value = $('#cr-phone').value || p.phone || store.get('phone', '') }
+}
+$('#cr-save').onclick = async () => {
+  const name = $('#cr-name').value.trim(), phone = $('#cr-phone').value.trim();
+  if (!name) { $('#cr-name').focus(); return toast('Укажите имя') }
+  if (phone.replace(/\D/g, '').length < 8) { $('#cr-phone').focus(); return toast('Укажите телефон') }
+  try { const r = await api('profile', { method: 'POST', body: { ...P(), name, phone } }); S.me.profile = r.profile; store.set('phone', phone); haptic('heavy'); renderChatReg(); $('#chat-in').focus() }
+  catch (e) { toast(e.message) }
+};
 function openChat() {
   haptic(); C.shown = false; openOver('o-chat'); renderChat(); loadChat();
+  renderChatReg();
   clearInterval(C.timer);
   C.timer = setInterval(() => { if (S.overlays[S.overlays.length - 1] === 'o-chat' && document.visibilityState === 'visible') loadChat(); else if (!S.overlays.includes('o-chat')) clearInterval(C.timer) }, 5000);
 }
@@ -686,7 +708,7 @@ $('#chat-send').onclick = async () => {
   if (!text) return;
   haptic('medium');
   try { const r = await api('chat', { method: 'POST', body: { text, reply_to: C.reply ? C.reply.id : null } }); C.items.push(r.item); el.value = ''; el.style.height = 'auto'; store.set('chat_seen', r.item.id); setReply(null); C.shown = false; renderChat(); renderChatBadge(); if (r.post) toast('✅ Заявка добавлена в поиск — её увидят водители и пассажиры') }
-  catch (e) { toast(e.message) }
+  catch (e) { if (e.need) renderChatReg(); toast(e.message) }
 };
 $('#chat-list').onclick = async e => {
   const rp = e.target.closest('[data-creply]'); if (rp) { haptic(); return setReply(C.items.find(m => m.id === +rp.dataset.creply)) }

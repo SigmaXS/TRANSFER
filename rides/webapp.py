@@ -694,8 +694,16 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         wait = 60 - (time.time() - await db.chat_last_ts(user["id"]))
         if wait > 0 and user["id"] not in ADMIN_IDS:   # от спама: одно сообщение в минуту
             return web.json_response({"ok": False, "error": f"Следующее сообщение через {int(wait) + 1} с"}, status=429)
-        name = (user.get("first_name") or "").strip() or (user.get("username") or "Гость")
-        if user.get("last_name"):
+        # Писать в чат — только с именем и телефоном в профиле: чтобы с автором можно было связаться
+        row = await db.user_row(user["id"]) or {}
+        prof = row.get("profile")
+        prof = (json.loads(prof) if isinstance(prof, str) else prof) or {}
+        pname, pphone = (prof.get("name") or "").strip(), re.sub(r"\D", "", prof.get("phone") or "")
+        if user["id"] not in ADMIN_IDS and (not pname or len(pphone) < 8):
+            return web.json_response({"ok": False, "need_profile": True,
+                                      "error": "Чтобы писать в чат, укажите имя и телефон"}, status=403)
+        name = pname or (user.get("first_name") or "").strip() or (user.get("username") or "Гость")
+        if not pname and user.get("last_name"):
             name += f" {user['last_name'][:1]}."
         try:
             target = await db.chat_get(int(b.get("reply_to") or 0)) if b.get("reply_to") else None
