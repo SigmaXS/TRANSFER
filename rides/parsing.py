@@ -331,6 +331,11 @@ def parse_message(text: str) -> Parsed:
     norm = normalize(text)
     p = Parsed(text=text)
     p.fingerprint = hashlib.sha1(re.sub(r"\s+", " ", norm).strip().encode()).hexdigest()
+    # Скопированное из Viber: первая строка «21:34» — время сообщения, а не поездки
+    # (убираем, только если ниже есть своё время, иначе «21:00⏎Кишинёв Комрат» осталось бы без времени)
+    head = re.match(r"\s*(?:[01]?\d|2[0-3]):[0-5]\d\s*\n", norm)
+    if head and _TIME_RE.search(norm, head.end()):
+        norm = norm[head.end():]
     p.from_place, p.to_place, p.places = _route(norm)
     _when(norm, p)
     if not p.date:
