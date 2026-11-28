@@ -58,13 +58,25 @@ _DRIVER_KW = [normalize(k) for k in _DRIVER_KW]
 _AD_KW = [normalize(k) for k in _AD_KW]
 _WHEN_WORDS = {normalize(k): v for k, v in _WHEN_WORDS.items()}
 
-_TIME_RE = re.compile(r"(?<![\d.])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d.])")
+# «20:30», «20.30», «20,30», «в 23:00.» (точка в конце предложения не мешает)
+_TIME_RE = re.compile(r"(?<![\d.,])([01]?\d|2[0-3])[:.,]([0-5]\d)(?!\d)(?![.,]\d)")
+_PRICE_AFTER_RE = re.compile(r"\s*(?:лей|lei|руб|р\b|грн|€|\$|евро|euro)")
+# «7 утра», «9 вечера» без предлога
+_BARE_HOUR_RE = re.compile(r"(?<![\d:.,])(\d{1,2})\s*(утра|вечера|дня|ночи)\b")
+# «чтобы к 9 быть на Ботанике» — время прибытия: выезд примерно на час раньше
+_ARRIVE_RE = re.compile(r"\bк\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:утра|часам|ч\b)?[\s,]*(?:быть|успеть|приехать|доехать|"
+                        r"на\s+работ|на\s+смен|на\s+рейс)")
+# «утром», «вечером» без часа
+_PART_RE = re.compile(r"\b(утром|с\s+утра|утро|днем|после\s+обеда|вечером|вечер|dimineata|seara)\b")
+_PART_NAMES = {"утром": "утром", "с утра": "утром", "утро": "утром", "dimineata": "утром", "днем": "днём",
+               "после обеда": "днём", "вечером": "вечером", "вечер": "вечером", "seara": "вечером"}
 _DATE_RE = re.compile(r"(?<![\d:])([0-3]?\d)[./]([01]?\d)(?:[./](\d{2,4}))?(?![\d:])")
 # «в 19 ч», «на 19 часов», «к 7 утра», «в 7 вечера», «la ora 8», «на 19»
 _TIME_WORD_RE = re.compile(
-    r"(?:\bв|\bво|\bна|\bк|\bla|\bora|\bpe la)\s+(?:ora\s+)?(\d{1,2})(?:\s*[-–—]\s*\d{1,2})?(?![\d:.])\s*"
+    r"(?:\bв|\bво|\bна|\bк|\bоколо|\bпримерно|\bпосле|\bдо|\bla|\bora|\bpe la)\s+(?:ora\s+)?(\d{1,2})(?:\s*[-–—]\s*\d{1,2})?(?![\d:.])\s*"
     r"(ч\b|час\w*|утра|вечера|веч\b|дня|ночи|ore\b|ora\b|dimineata|seara)?")
-_PHONE_RE = re.compile(r"(?:\+?373|\b0)[\s-]?\d{2}[\s-]?\d{2,3}[\s-]?\d{2,3}[\s-]?\d{0,3}")
+_PHONE_RE = re.compile(r"(?:\+?373|\b0)[\s-]?\d{2}[\s-]?\d{2,3}[\s-]?\d{2,3}[\s-]?\d{0,3}|\b77\d(?:[\s-]?\d){5}\b"
+                       r"|\+?380[\s-]?\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}")
 _PEOPLE_RE = re.compile(r"(\d)\s*(?:чел|человек|пассаж|pers|persoan|oameni)")
 _SEATS_RE = re.compile(r"(\d)\s*(?:мест|места|место|locur|loc\b)")
 # «есть два места», «есть одно место» — свободные места словами
@@ -102,6 +114,8 @@ class Parsed:
     is_ad: bool = False
     fingerprint: str = ""
     in_min: int | None = None    # «выезжаю через час» — через сколько минут после сообщения
+    part: str | None = None      # «утром» / «днём» / «вечером» без часа, или «к 09:00» — время прибытия
+    parcel: bool = False         # ищет, кто перевезёт посылку
     date_to: str | None = None   # «с 21.11 на 22.11» — вторая дата диапазона
 
     @property
@@ -118,9 +132,18 @@ def _last_words(norm: str, pos: int, n: int = 2) -> list[str]:
     return re.findall(r"\w+", norm[:pos])[-n:]
 
 
+def _dash_pair(norm: str, mentions) -> tuple[str, str] | None:
+    """«в аэропорт-Тирасполь»: два места через дефис сразу после «в» — это «откуда-куда», а не «куда»."""
+    for (s1, e1, a), (s2, _e2, b) in zip(mentions, mentions[1:]):
+        if a != b and re.fullmatch(r"\s*[-–—]\s*", norm[e1:s2]) and (_last_words(norm, s1, 1) or [""])[0] in ("в", "во"):
+            return a, b
+    return None
+
+
 def _route(norm: str):
     mentions = find_places(norm, already_normalized=True)
     places, roles = [], []
+    mentions_end = 0
     for start, _end, name in mentions:
         if places and places[-1] == name:
             continue  # «Кишинёв ... Кишинёв» подряд — одно упоминание
@@ -128,12 +151,23 @@ def _route(norm: str):
         prev = words[-1] if words else ""
         if words[-2:] == ["de", "la"] or prev in _FROM_PREPS:
             role = "from"
+        elif prev in _TO_PREPS or prev == "сторону" or (roles and roles[-1] == "toward"
+                                                         and re.fullmatch(r"[\s,]*", norm[mentions_end:start])):
+            role = "toward" if prev == "сторону" or (roles and roles[-1] == "toward") else "to"
         elif prev in _TO_PREPS:
             role = "to"
         else:
             role = None
         places.append(name)
         roles.append(role)
+        mentions_end = _end
+    pair = _dash_pair(norm, mentions)
+    if pair:
+        return pair[0], pair[1], list(dict.fromkeys(places))
+    if "toward" in roles:   # «в сторону Паланки, Тудоры, Штефан-Водэ» — откуда не сказано
+        to = places[roles.index("toward")]
+        frm = next((p for p, r in zip(places, roles) if r == "from"), None)
+        return frm, to, list(dict.fromkeys(places))
 
     frm = next((p for p, r in zip(places, roles) if r == "from"), None)
     to = next((p for p, r in zip(places, roles) if r == "to" and p != frm), None)
@@ -202,6 +236,13 @@ def _when(norm: str, p: Parsed):
             continue  # «с 21.11 на 22.11» — это даты, а не время
         if sep == "." and _is_date_pair(norm, m):
             continue  # «21.11-23.11» — даты, а «17.00-18.00» — время
+        if sep in ".," and _PRICE_AFTER_RE.match(norm[m.end():]):
+            continue  # «20,50 лей» — цена
+        if sep in ".," and int(m.group(2)) > 12 and not _is_date_pair(norm, m):
+            p.time = f"{int(m.group(1))}:{m.group(2)}"   # «20.30», «20,30»: месяца 30 нет — это время
+            break
+        if sep == ",":
+            continue
         rng = re.match(r"\s*[-–—]\s*\d{1,2}[:.]\d{2}", norm[m.end():]) or re.search(r"\d[:.]\d{2}\s*[-–—]\s*$", norm[:m.start()])
         if sep == ":" or rng or (before and before[0] in {"в", "la", "к", "ora", "примерно", "около", "после", "с", "до",
                                                           "от", "о", "выезд", "выезжаю", "отправление"}):
@@ -231,6 +272,24 @@ def _when(norm: str, p: Parsed):
                 continue  # «на 2» без уточнения — скорее количество
             p.time = f"{hour}:00"
             break
+    if not p.time:
+        m = _BARE_HOUR_RE.search(norm)
+        if m and int(m.group(1)) <= 12:
+            hour = int(m.group(1))
+            suffix = m.group(2)
+            if (suffix.startswith("веч") or (suffix == "дня" and hour < 7)) and hour < 12:
+                hour += 12
+            p.time = f"{hour}:00"
+    m = _ARRIVE_RE.search(norm)
+    if m and 4 <= int(m.group(1)) <= 23:
+        h, mm = int(m.group(1)), m.group(2) or "00"
+        if not p.time or p.time == f"{h}:{mm}":
+            p.time = f"{h - 1}:{mm}"
+            p.part = f"к {h:02d}:{mm}"
+    if not p.time and not p.part:
+        m = _PART_RE.search(norm)
+        if m:
+            p.part = _PART_NAMES.get(re.sub(r"\s+", " ", m.group(1)))
     for m in _DATE_RE.finditer(norm):
         day, month = int(m.group(1)), int(m.group(2))
         if m.group(0) == "24/7":
@@ -298,10 +357,24 @@ def parse_message(text: str) -> Parsed:
     if ask and p.seats and not p.people:
         p.people, p.seats = p.seats, None   # «1 место» здесь — сколько нужно, а не свободные места
     drv_score = sum(kw in norm for kw in _DRIVER_KW) + (1 if p.seats else 0)
+    if re.search(r"\b(?:заберу|забираю|выезд\s+с\s+\d|едим\s)", norm):
+        drv_score += 1   # «Выезд с 9-10 из Тирасполя, заберу с адреса» — водитель
     if not pass_score and re.search(r"(?<!кто )\bеду\b", norm):
         drv_score += 1   # «Еду 02.12 в Москву», «Еду сегодня Чадыр — Бендеры» — водитель
     ad_score = sum(kw in norm for kw in _AD_KW) + len(_PHONE_RE.findall(norm))
     p.is_ad = ad_score >= 2 or (ad_score >= 1 and len(text) > 300)
+    # Список маршрутов «ТИРАСПОЛЬ-КИШИНЕВ / ТИРАСПОЛЬ-ЯССЫ / ОДЕССА-…» — перевозчик
+    route_lines = sum(1 for ln in norm.splitlines() if len(find_places(ln, already_normalized=True)) >= 2)
+    if route_lines >= 3:
+        p.is_ad = True
+        drv_score += 2
+    # Посылки: «нужно забрать / передать посылку, кто сможет?» — ищет машину; «беру посылки» — водитель
+    if re.search(r"посылк|передачк", norm) and not re.search(
+            r"(?:беру|возьму|везу|принимаю|доставка|доставляю|забираю)\s+(?:\w+\s+)?(?:посылк|передач)", norm):
+        if re.search(r"\b(?:нужн\w*|надо|кто|может|ищу)\b[^.!?\n]{0,50}?(?:забрать|передать|отдать|отвезти|доставить|"
+                     r"привезти|взять|сможет|возьм[её]т|заберет|захват)", norm) or re.search(r"\bкто\b", norm):
+            p.parcel = True
+            pass_score += 3
 
     if pass_score > drv_score:
         p.kind = PASSENGER

@@ -12,6 +12,22 @@ DAY_ONLY_UNTIL = dtime(14, 0)  # «еду завтра» / «22.11» без вр
 DAY_ONLY_HOURS = 3             # «сегодня» без времени, написанное в тот же день, — 3 часа
 
 
+# «утром» / «днём» / «вечером» без часа: с какого и до какого часа держим заявку
+PARTS = {"утром": (6, 11), "днём": (11, 16), "вечером": (16, 22)}
+
+
+def make_label(when: str | None, part: str | None) -> str | None:
+    """when_label в базе: «завтра», «завтра~утром», «~к 09:00» (часть дня или время прибытия после ~)."""
+    return f"{when or ''}~{part}" if part else when
+
+
+def split_label(label: str | None) -> tuple[str | None, str | None]:
+    if label and "~" in label:
+        w, part = label.split("~", 1)
+        return (w or None), (part or None)
+    return label, None
+
+
 def _end_of_day(d: date) -> datetime:
     return datetime.combine(d, dtime(23, 59), TZ)
 
@@ -24,10 +40,21 @@ def _gone(d: date) -> tuple[float, float, bool]:
 
 def trip_window(when: str | None, date_str: str | None, time_str: str | None,
                 posted: datetime, in_min: int | None = None,
-                date_to: str | None = None) -> tuple[float, float, bool]:
+                date_to: str | None = None, part: str | None = None) -> tuple[float, float, bool]:
     """Как _trip_window, плюс диапазон дат «с 21.11 на 22.11»: показываем до 14:00 второй даты
-    (не дольше 3 дней после первой)."""
+    (не дольше 3 дней после первой), плюс «утром» / «вечером» без часа."""
+    when, lpart = split_label(when)
+    part = part or lpart
     trip, expires, has_time = _trip_window(when, date_str, time_str, posted, in_min)
+    if part in PARTS and not time_str and expires > trip:
+        h0, h1 = PARTS[part]
+        p = posted.astimezone(TZ)
+        day = datetime.fromtimestamp(trip, TZ).date()
+        if not date_str and when not in ("завтра", "послезавтра") and p.hour >= h1 + 1:
+            day = p.date() + timedelta(days=1)    # «утром», написанное в 20:00, — это завтра утром
+        start = max(p, datetime.combine(day, dtime(h0, 0), TZ))
+        end = max(datetime.combine(day, dtime(h1, 0), TZ), p + timedelta(hours=1))
+        return start.timestamp(), end.timestamp(), False
     if date_to and expires > trip:   # у «ушедших» заявок (_gone) expires == trip — их не продлеваем
         try:
             d, m = (int(x) for x in date_to.split("."))
@@ -105,15 +132,18 @@ def _trip_window(when: str | None, date_str: str | None, time_str: str | None,
 def trip_label(trip_at: float, has_time: bool, when: str | None, now: datetime | None = None) -> str:
     """«сегодня 19:00», «завтра 7:30», «05.10», «сейчас», «время не указано»."""
     now = (now or datetime.now(TZ)).astimezone(TZ)
+    when, part = split_label(when)
     trip = datetime.fromtimestamp(trip_at, TZ)
     delta = (trip.date() - now.date()).days
     # Не только «завтра»: ещё и день недели с датой — через день слово «завтра» уже обманывает.
     wd = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"][trip.weekday()]
     day = {0: "сегодня", 1: f"завтра, {wd} {trip:%d.%m}"}.get(delta, f"{wd} {trip:%d.%m}")
     if has_time:
-        return f"{day} · {trip:%H:%M}"
+        return f"{day} · {trip:%H:%M}" + (f" ({part})" if part else "")
     if when in ("сейчас", "срочно"):
         return "сейчас"
+    if part:
+        return f"{day} {part}"
     if delta != 0 or when == "сегодня":
         return day
     return "время не указано"

@@ -23,7 +23,7 @@ from .timeparse import TZ, trip_label
 
 # «069 123 456», «0 61 039 793» (пробел после нуля), «+373 69…», ПМР «777 12345»,
 # мобильный без нуля «68106532», «69 123 456», «79-12-34-56»
-_PHONE_RE = re.compile(r"\+?373[\s-]?77\d[\s-]?\d{2}[\s-]?\d{3}\b|(?:\+?373[\s-]?|\b0[\s-]?)\d{2}[\s-]?\d{2,3}[\s-]?\d{2,3}|\b77\d{5,6}\b"
+_PHONE_RE = re.compile(r"\+?380[\s-]?\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\b|\b77\d(?:[\s-]?\d){5}\b|\+?373[\s-]?77\d[\s-]?\d{2}[\s-]?\d{3}\b|(?:\+?373[\s-]?|\b0[\s-]?)\d{2}[\s-]?\d{2,3}[\s-]?\d{2,3}|\b77\d{5,6}\b"
                        r"|\b[67]\d[\s-]?\d{2,3}[\s-]?\d{2,3}(?:[\s-]?\d{2})?\b|\b[56]\d{6}\b")
 
 
@@ -71,7 +71,10 @@ def _item(p: dict) -> dict:
         "comment": p.get("comment"),
         "phone": _phone(p),
         "telegram": p.get("author_username"),
-        "author": p.get("author_name"),
+        # «Viber» вместо имени — это не имя (скрипт не нашёл автора)
+        "author": None if (p.get("author_name") or "").strip().lower() in ("viber", "вайбер", "") else p.get("author_name"),
+        "parcel": bool(p.get("parcel")),
+        "guess": p.get("guess"),
         "source": p.get("chat") or ("Бот" if p.get("source") == "bot" else "сайт"),
         "link": p.get("link"),
         # Куда перейти, если нет телефона: сообщение в Telegram-группе, Viber-группа или сайт

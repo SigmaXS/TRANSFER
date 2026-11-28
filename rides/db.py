@@ -49,6 +49,8 @@ ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS quiet_to TEXT DEFAULT '07:00';
 ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS profile JSONB;
 -- Когда присылать: до двух окон «06:00-09:00,17:00-21:00»; NULL — сразу. windows_sent — когда была сводка
 ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS windows TEXT;
+-- Водитель выключил «📦 Посылки» в уведомлениях
+ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS no_parcels BOOLEAN DEFAULT FALSE;
 ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS windows_sent DOUBLE PRECISION DEFAULT 0;
 ALTER TABLE ride_users ADD COLUMN IF NOT EXISTS profile_at DOUBLE PRECISION;
 
@@ -89,6 +91,9 @@ CREATE TABLE IF NOT EXISTS ride_posts (
 CREATE UNIQUE INDEX IF NOT EXISTS ride_posts_fp ON ride_posts (fingerprint);
 -- Исправлено админом в Mini App: повторный разбор (reparse_live) его не трогает
 ALTER TABLE ride_posts ADD COLUMN IF NOT EXISTS edited BOOLEAN DEFAULT FALSE;
+-- 📦 ищут, кто отвезёт посылку; guess — какой конец маршрута угадан по группе ('from' / 'to')
+ALTER TABLE ride_posts ADD COLUMN IF NOT EXISTS parcel BOOLEAN DEFAULT FALSE;
+ALTER TABLE ride_posts ADD COLUMN IF NOT EXISTS guess TEXT;
 
 -- Общий чат в Mini App (пожелания, вопросы), по дням
 CREATE TABLE IF NOT EXISTS ride_chat (
@@ -160,7 +165,7 @@ CREATE TABLE IF NOT EXISTS ride_requests (
 POST_FIELDS = ("ts", "source", "chat", "link", "kind", "from_place", "to_place", "places",
                "trip_at", "expires_at", "has_time", "when_label", "people", "seats", "is_ad",
                "text", "comment", "author_id", "author_username", "author_name", "phone",
-               "fingerprint")
+               "fingerprint", "parcel", "guess")
 
 
 @dataclass
@@ -283,6 +288,12 @@ class RidesDB:
     async def set_filter_enabled(self, user_id: int, filter_id: int, enabled: bool):
         await self.pool.execute("UPDATE ride_filters SET enabled=$3 WHERE id=$1 AND user_id=$2",
                                 filter_id, user_id, enabled)
+
+    async def set_parcels(self, user_id: int, on: bool):
+        await self.pool.execute("UPDATE ride_users SET no_parcels=$2 WHERE user_id=$1", user_id, not on)
+
+    async def no_parcel_users(self) -> set[int]:
+        return {r["user_id"] for r in await self.pool.fetch("SELECT user_id FROM ride_users WHERE no_parcels")}
 
     async def set_quiet(self, user_id: int, quiet: bool):
         await self.pool.execute("UPDATE ride_users SET quiet=$2 WHERE user_id=$1", user_id, quiet)
@@ -618,9 +629,10 @@ class RidesDB:
         """После правки разбора: заново определить «ищет машину / свободная машина» у актуальных объявлений из групп."""
         from datetime import datetime
         from .parsing import parse_message
-        from .timeparse import TZ, trip_window
+        from .timeparse import TZ, make_label, trip_window
         rows = await self.pool.fetch(
-            "SELECT id, ts, text, kind, people, seats, trip_at, expires_at, has_time, when_label FROM ride_posts"
+            "SELECT id, ts, text, kind, people, seats, trip_at, expires_at, has_time, when_label, is_ad, parcel"
+            " FROM ride_posts"
             " WHERE active AND source='group' AND expires_at > $1 AND text IS NOT NULL"
             " AND NOT COALESCE(edited, FALSE)", time.time())
         changed = 0
@@ -629,12 +641,16 @@ class RidesDB:
             kind = p.kind or r["kind"]
             # Время и дата тоже заново: «выезд 9.00», «17.00-17.30», «в течении часа»
             trip_at, expires_at, has_time = trip_window(p.when, p.date, p.time, datetime.fromtimestamp(r["ts"], TZ),
-                                                        p.in_min, p.date_to)
-            if (kind, p.people, p.seats, has_time, p.when) != (r["kind"], r["people"], r["seats"], r["has_time"], r["when_label"]) \
+                                                        p.in_min, p.date_to, p.part)
+            label = make_label(p.when, p.part)
+            is_ad = bool(r["is_ad"]) or p.is_ad
+            if (kind, p.people, p.seats, has_time, label, is_ad, p.parcel) != \
+                    (r["kind"], r["people"], r["seats"], r["has_time"], r["when_label"], bool(r["is_ad"]), bool(r["parcel"])) \
                     or abs((r["trip_at"] or 0) - trip_at) > 60 or abs((r["expires_at"] or 0) - expires_at) > 60:
                 await self.pool.execute(
-                    "UPDATE ride_posts SET kind=$2, people=$3, seats=$4, trip_at=$5, expires_at=$6, has_time=$7, when_label=$8"
-                    " WHERE id=$1", r["id"], kind, p.people, p.seats, trip_at, expires_at, has_time, p.when)
+                    "UPDATE ride_posts SET kind=$2, people=$3, seats=$4, trip_at=$5, expires_at=$6, has_time=$7, when_label=$8,"
+                    " is_ad=$9, parcel=$10 WHERE id=$1", r["id"], kind, p.people, p.seats, trip_at, expires_at, has_time,
+                    label, is_ad, p.parcel)
                 changed += 1
         # Заявки из Mini App без времени: срок по тем же правилам, что и у групп
         # («еду завтра» без времени — до 14:00 того дня, «сегодня» — 3 часа)

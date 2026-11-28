@@ -12,18 +12,47 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 WEBAPP_URL = os.environ.get("WEBAPP_URL", "https://transfer-production-2342.up.railway.app/app").strip()
 
 from .parsing import DRIVER, PASSENGER, Parsed
-from .timeparse import TZ, ago, trip_label, trip_window
+from .timeparse import TZ, ago, make_label, trip_label, trip_window
+
+
+# Группы Приднестровья: если «откуда» не написано — скорее всего из ПМР
+_PMR_GROUP_RE = re.compile(r"приднестр|пмр|pmr|тирасп|бендер|попутчики[_ ]?md", re.I)
+
+
+def guess_ends(p: Parsed, chat: str | None) -> str | None:
+    """Пропущенный конец маршрута: «? → Кишинёв» из группы ПМР → «ПМР? → Кишинёв»;
+    «Тирасполь → ?» → «Тирасполь → Кишинёв?». Возвращает, какой конец угадан ('from' / 'to')."""
+    from .places import MD, PMR, region_of
+    if p.is_ad or p.kind not in (PASSENGER, DRIVER) or (p.from_place and p.to_place) or not (p.from_place or p.to_place):
+        return None
+    pmr_group = bool(_PMR_GROUP_RE.search(chat or ""))
+    if p.to_place and not p.from_place:
+        if not pmr_group:
+            return None
+        p.from_place = "Кишинёв" if region_of(p.to_place) == PMR else "ПМР"
+        if p.from_place == p.to_place:
+            p.from_place = None
+            return None
+        return "from"
+    if region_of(p.from_place) in (MD, PMR) and p.from_place != "Кишинёв" and not p.from_place.startswith("Аэропорт"):
+        p.to_place = "Кишинёв"
+        return "to"
+    if pmr_group and p.from_place == "Кишинёв":
+        p.to_place = "ПМР"
+        return "to"
+    return None
 
 
 def post_from_group(p: Parsed, *, chat: str, link: str | None, posted: datetime,
                     author_id: int | None, username: str | None, name: str | None) -> dict:
-    trip_at, expires_at, has_time = trip_window(p.when, p.date, p.time, posted, p.in_min, p.date_to)
+    guess = guess_ends(p, chat)
+    trip_at, expires_at, has_time = trip_window(p.when, p.date, p.time, posted, p.in_min, p.date_to, p.part)
     day = posted.astimezone(TZ).strftime("%Y-%m-%d")
     return {
         "ts": posted.timestamp(), "source": "group", "chat": chat, "link": link,
         "kind": p.kind, "from_place": p.from_place, "to_place": p.to_place, "places": p.places,
-        "trip_at": trip_at, "expires_at": expires_at, "has_time": has_time, "when_label": p.when,
-        "people": p.people, "seats": p.seats, "is_ad": p.is_ad, "text": p.text[:1500],
+        "trip_at": trip_at, "expires_at": expires_at, "has_time": has_time, "when_label": make_label(p.when, p.part),
+        "people": p.people, "seats": p.seats, "is_ad": p.is_ad, "text": p.text[:1500], "parcel": p.parcel, "guess": guess,
         "author_id": author_id, "author_username": username, "author_name": name,
         # одна и та же заявка в тот же день (в т.ч. в разных группах) — один раз
         "fingerprint": f"g:{p.fingerprint}:{day}",
@@ -57,11 +86,17 @@ def post_to_parsed(post: dict) -> Parsed:
 
 def format_post(post: dict, show_age: bool = False, stale: bool = False) -> str:
     kind = post["kind"]
-    if kind == PASSENGER:
+    if kind == PASSENGER and post.get("parcel"):
+        head = "📦 <b>Посылка — ищут, кто отвезёт</b>"
+    elif kind == PASSENGER:
         head = "🙋 <b>Ищут машину</b>"
     else:
         head = "🚗 <b>Свободная машина</b>" + (" · перевозчик" if post.get("is_ad") else "")
     frm, to = post.get("from_place"), post.get("to_place")
+    if post.get("guess") == "from" and frm:
+        frm += "?"
+    if post.get("guess") == "to" and to:
+        to += "?"
     if post.get("is_ad") and frm and not to:
         route = f"{frm} → разные направления"
     else:

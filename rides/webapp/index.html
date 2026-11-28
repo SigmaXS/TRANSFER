@@ -204,6 +204,7 @@ a{color:inherit;text-decoration:none}
   <div class="grp"><button class="it" id="n-active"><div class="ic" style="background:var(--accdim)">🔔</div><div class="t"><b>Уведомления включены</b><span id="n-active-sub">Новые поездки по вашим маршрутам</span></div><div class="sw on"></div></button></div>
   <div class="lbl"><span>Мои маршруты</span><button id="n-add">＋ Добавить</button></div>
   <div class="grp" id="n-routes"></div>
+  <div class="grp" id="n-parcels-g"><button class="it" id="n-parcels"><div class="ic">📦</div><div class="t"><b>Посылки</b><span>присылать заявки «нужно передать посылку»</span></div><div class="sw on"></div></button></div>
   <div class="lbl"><span>Как присылать</span></div>
   <div class="grp">
     <button class="it" id="n-now"><div class="ic">⚡</div><div class="t"><b>Сразу</b><span>каждая новая поездка</span></div><span class="ok">✓</span></button>
@@ -396,6 +397,7 @@ function renderDays() {
 function cardTag(it) {
   if (it.own) return `<span class="tag mine">⭐ Ваше</span>`;
   if (it.stale) return `<span class="tag old">🕓 Ездит часто</span>`;
+  if (it.parcel && it.kind !== 'driver') return `<span class="tag pas">📦 Посылка</span>`;
   if (it.kind === 'driver') return `<span class="tag car">🚗 Свободная машина${it.seats ? ' · ' + it.seats + ' ' + plural(it.seats, 'место', 'места', 'мест') : ''}</span>`;
   return `<span class="tag pas">🙋 Ищет машину${it.people ? ' · ' + it.people + ' чел.' : ''}</span>`;
 }
@@ -406,7 +408,7 @@ function cardTime(it) {
   if (it.has_time && w.startsWith('сегодня')) return `<span class="time">${esc(it.time)}</span>`;
   return `<span class="time${it.has_time ? '' : ' m'}">${esc(w)}</span>`;
 }
-const routeOf = it => `${it.from || '?'} → ${it.to || '?'}`;
+const routeOf = it => `${it.from || '?'}${it.guess === 'from' ? '?' : ''} → ${it.to || '?'}${it.guess === 'to' ? '?' : ''}`;
 const who = it => it.author || (it.telegram ? '@' + it.telegram : '');
 function groupBtn(it) {
   if (it.telegram) return `<a class="btn" data-act="tg" data-u="${esc(it.telegram)}">✉️ Написать</a>`;
@@ -425,6 +427,7 @@ function cardHtml(it, i) {
     <div class="ct">${cardTag(it)}${cardTime(it)}</div>
     <div class="rt">${esc(routeOf(it))}</div><div class="meta">${meta}</div>
     ${it.badge ? `<div class="badge">${esc(it.badge.icon + ' ' + it.badge.text)}</div>` : ''}
+    ${it.guess ? `<div class="badge">❔ ${it.guess === 'from' ? 'откуда' : 'куда'} не написано — возможно, уточните</div>` : ''}
     ${short ? `<div class="txt">${esc(short)}</div>` : '<div style="height:10px"></div>'}
     ${acts ? `<div class="acts">${acts}</div>` : ''}
     <div class="more">Подробнее<span>${!it.own && typeof it.id === 'number' ? '<button class="rep" data-act="report" aria-label="Пожаловаться">⚠️ Не так?</button>' : ''}›</span></div></div>`;
@@ -985,6 +988,8 @@ async function closePost(id) {
 function renderNotify() {
   const me = S.me; if (!me) return;
   $('#n-active .sw').classList.toggle('on', me.active);
+  $('#n-parcels .sw').classList.toggle('on', me.parcels !== false);
+  $('#n-parcels-g').style.display = me.role === 'passenger' ? 'none' : '';
   const on = me.filters.filter(f => f.enabled).length;
   $('#n-active-sub').textContent = me.active ? (on ? `Маршрутов включено: ${on}` : 'Добавьте маршрут ниже') : 'Сейчас ничего не присылаю';
   const ws = me.windows || [], win = ws.length > 0;
@@ -1020,6 +1025,7 @@ $('#n-routes').onclick = async e => {
   } catch (er) { toast(er.message) }
 };
 $('#n-active').onclick = async () => { haptic(); S.me.active = !S.me.active; renderNotify(); await api('settings', { method: 'POST', body: { active: S.me.active } }).catch(e => toast(e.message)) };
+$('#n-parcels').onclick = async () => { haptic(); S.me.parcels = S.me.parcels === false; renderNotify(); await api('settings', { method: 'POST', body: { parcels: S.me.parcels } }).catch(e => toast(e.message)) };
 async function saveWindows(ws, msg) {
   S.me.windows = ws; renderNotify();
   try { await api('settings', { method: 'POST', body: { windows: ws } }); if (msg) toast(msg) } catch (e) { toast(e.message) }

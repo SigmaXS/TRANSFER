@@ -358,7 +358,7 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         return web.json_response({
             "id": user["id"], "name": user.get("first_name") or "", "role": u.role,
             "has_access": u.has_access(), "access_until": u.access_until(), "active": u.active,
-            "quiet": bool(row.get("quiet")), "quiet_from": row.get("quiet_from") or "23:00",
+            "quiet": bool(row.get("quiet")), "parcels": not row.get("no_parcels"), "quiet_from": row.get("quiet_from") or "23:00",
             "quiet_to": row.get("quiet_to") or "07:00",
             "windows": [list(w) for w in parse_windows(row.get("windows"))],
             "profile": (json.loads(row["profile"]) if isinstance(row.get("profile"), str) else row.get("profile")) or {},
@@ -474,6 +474,8 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
             await db.set_write_ok(user["id"])
         if "quiet" in b:
             await db.set_quiet(user["id"], bool(b["quiet"]))
+        if "parcels" in b:
+            await db.set_parcels(user["id"], bool(b["parcels"]))
         hm = re.compile(r"([01]?\d|2[0-3]):[0-5]\d")
         if hm.fullmatch(str(b.get("quiet_from", ""))) and hm.fullmatch(str(b.get("quiet_to", ""))):
             await db.set_quiet_hours(user["id"], b["quiet_from"], b["quiet_to"])

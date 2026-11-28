@@ -89,8 +89,9 @@ class Notifier:
 
     async def dispatch(self, post: dict) -> int:
         """Заявку пассажира получают водители, свободную машину — пассажиры. Перевозчиков не рассылаем."""
-        if is_carrier(post):
-            return 0
+        if is_carrier(post) or post.get("guess"):
+            return 0   # угаданный конец маршрута («ПМР? → Кишинёв») — только в ленте, без уведомлений
+        no_parcels = await self.db.no_parcel_users() if post.get("parcel") else set()
         parsed = post_to_parsed(post)
         text = format_post(post)
         # «Только в своё время»: вне окон не шлём — придёт сводкой в начале следующего окна
@@ -98,7 +99,7 @@ class Notifier:
                    if not any(_in_hours(w) for w in ws)}
         sent = 0
         for user, filters in await self.db.recipients(want=post["kind"]):
-            if user.user_id == post.get("author_id") or user.user_id in waiting:
+            if user.user_id == post.get("author_id") or user.user_id in waiting or user.user_id in no_parcels:
                 continue
             hit = next((f for f in filters if matches(f, parsed) and _in_window(post, f)), None)
             if hit is None:
