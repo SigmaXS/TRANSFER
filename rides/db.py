@@ -157,6 +157,21 @@ CREATE TABLE IF NOT EXISTS ride_sources (
 );
 
 -- Только метаданные заявок из групп: для подсчёта спроса (/stats)
+-- Отзыв после поездки: бот спрашивает автора заявки «нашли?» и звёзды
+CREATE TABLE IF NOT EXISTS ride_feedback (
+    post_id INT PRIMARY KEY, user_id BIGINT, kind TEXT, route TEXT,
+    asked_at DOUBLE PRECISION, answer TEXT, stars INT, answered_at DOUBLE PRECISION
+);
+-- Опросы в чате бота: один опрос → много сообщений (у каждого свой id опроса Telegram)
+CREATE TABLE IF NOT EXISTS ride_polls (
+    id SERIAL PRIMARY KEY, ts DOUBLE PRECISION, question TEXT, options TEXT[], audience TEXT,
+    sent INT DEFAULT 0, failed INT DEFAULT 0, done BOOLEAN DEFAULT FALSE
+);
+CREATE TABLE IF NOT EXISTS ride_poll_msgs (tg_poll_id TEXT PRIMARY KEY, poll_id INT, user_id BIGINT);
+CREATE TABLE IF NOT EXISTS ride_poll_votes (
+    poll_id INT, user_id BIGINT, options INT[], ts DOUBLE PRECISION, PRIMARY KEY (poll_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS ride_requests (
     id SERIAL PRIMARY KEY,
     ts DOUBLE PRECISION, chat TEXT, kind TEXT, is_ad BOOLEAN,
@@ -592,6 +607,92 @@ class RidesDB:
 
     async def all_autoposts(self) -> list[dict]:
         return [_auto(r) for r in await self.pool.fetch("SELECT * FROM ride_autopost WHERE enabled")]
+
+    # --- отзывы после поездки ---
+    async def feedback_due(self, now: float) -> list[dict]:
+        """Свои заявки из бота, время поездки прошло 3+ часа назад (но не больше суток), ещё не спрашивали;
+        одного человека — не чаще раза в 7 дней (авторазмещение не должно спрашивать каждый день)."""
+        rows = await self.pool.fetch(
+            "SELECT DISTINCT ON (p.author_id) p.id, p.author_id, p.kind, p.from_place, p.to_place FROM ride_posts p"
+            " WHERE p.source='bot' AND p.author_id IS NOT NULL AND p.trip_at BETWEEN $1 AND $2"
+            " AND NOT EXISTS (SELECT 1 FROM ride_feedback f WHERE f.post_id=p.id)"
+            " AND NOT EXISTS (SELECT 1 FROM ride_feedback f WHERE f.user_id=p.author_id AND f.asked_at > $3)"
+            " ORDER BY p.author_id, p.trip_at DESC", now - 86400, now - 3 * 3600, now - 7 * 86400)
+        return [dict(r) for r in rows]
+
+    async def feedback_asked(self, post: dict):
+        await self.pool.execute(
+            "INSERT INTO ride_feedback (post_id, user_id, kind, route, asked_at) VALUES ($1,$2,$3,$4,$5)"
+            " ON CONFLICT DO NOTHING", post["id"], post["author_id"], post["kind"],
+            f"{post.get('from_place') or '?'} → {post.get('to_place') or '?'}", time.time())
+
+    async def feedback_answer(self, post_id: int, user_id: int, answer: str | None = None, stars: int | None = None):
+        await self.pool.execute(
+            "UPDATE ride_feedback SET answer=COALESCE($3, answer), stars=COALESCE($4, stars), answered_at=$5"
+            " WHERE post_id=$1 AND user_id=$2", post_id, user_id, answer, stars, time.time())
+
+    async def feedback_stats(self, days: int = 30) -> dict:
+        since = time.time() - days * 86400
+        rows = await self.pool.fetch(
+            "SELECT answer, count(*) n FROM ride_feedback WHERE asked_at > $1 GROUP BY answer", since)
+        st = await self.pool.fetchrow(
+            "SELECT avg(stars) avg, count(stars) n FROM ride_feedback WHERE asked_at > $1", since)
+        stars = await self.pool.fetch(
+            "SELECT stars, count(*) n FROM ride_feedback WHERE asked_at > $1 AND stars IS NOT NULL GROUP BY stars", since)
+        recent = await self.pool.fetch(
+            "SELECT f.*, u.username FROM ride_feedback f LEFT JOIN ride_users u ON u.user_id=f.user_id"
+            " WHERE f.answer IS NOT NULL ORDER BY f.answered_at DESC LIMIT 15")
+        return {"days": days, "answers": {r["answer"] or "nothing": r["n"] for r in rows},
+                "stars_avg": round(float(st["avg"]), 1) if st["avg"] is not None else None, "stars_n": st["n"],
+                "stars": {r["stars"]: r["n"] for r in stars},
+                "recent": [{"route": r["route"], "kind": r["kind"], "answer": r["answer"], "stars": r["stars"],
+                            "ts": r["answered_at"], "username": r["username"]} for r in recent]}
+
+    # --- опросы ---
+    async def poll_create(self, question: str, options: list[str], audience: str) -> int:
+        return await self.pool.fetchval(
+            "INSERT INTO ride_polls (ts, question, options, audience) VALUES ($1,$2,$3,$4) RETURNING id",
+            time.time(), question, options, audience)
+
+    async def poll_targets(self, audience: str) -> list[int]:
+        if audience in ("driver", "passenger"):
+            rows = await self.pool.fetch("SELECT user_id FROM ride_users WHERE role=$1", audience)
+        else:
+            rows = await self.pool.fetch("SELECT user_id FROM ride_users")
+        return [r["user_id"] for r in rows]
+
+    async def poll_msg(self, tg_poll_id: str, poll_id: int, user_id: int):
+        await self.pool.execute("INSERT INTO ride_poll_msgs VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
+                                tg_poll_id, poll_id, user_id)
+
+    async def poll_progress(self, poll_id: int, sent: int, failed: int, done: bool = False):
+        await self.pool.execute("UPDATE ride_polls SET sent=$2, failed=$3, done=$4 WHERE id=$1",
+                                poll_id, sent, failed, done)
+
+    async def poll_vote(self, tg_poll_id: str, user_id: int, options: list[int]):
+        poll_id = await self.pool.fetchval("SELECT poll_id FROM ride_poll_msgs WHERE tg_poll_id=$1", tg_poll_id)
+        if poll_id is None:
+            return
+        if options:
+            await self.pool.execute(
+                "INSERT INTO ride_poll_votes VALUES ($1,$2,$3,$4) ON CONFLICT (poll_id, user_id)"
+                " DO UPDATE SET options=$3, ts=$4", poll_id, user_id, options, time.time())
+        else:   # отменил голос
+            await self.pool.execute("DELETE FROM ride_poll_votes WHERE poll_id=$1 AND user_id=$2", poll_id, user_id)
+
+    async def polls(self, limit: int = 10) -> list[dict]:
+        out = []
+        for p in await self.pool.fetch("SELECT * FROM ride_polls ORDER BY id DESC LIMIT $1", limit):
+            votes = await self.pool.fetch("SELECT options FROM ride_poll_votes WHERE poll_id=$1", p["id"])
+            counts = [0] * len(p["options"])
+            for v in votes:
+                for i in v["options"] or []:
+                    if 0 <= i < len(counts):
+                        counts[i] += 1
+            out.append({"id": p["id"], "ts": p["ts"], "question": p["question"], "options": list(p["options"]),
+                        "audience": p["audience"], "sent": p["sent"], "failed": p["failed"], "done": p["done"],
+                        "voters": len(votes), "counts": counts})
+        return out
 
     async def autopost_done(self, auto_id: int, day: str, post_id: int | None):
         await self.pool.execute("UPDATE ride_autopost SET last_date=$2, last_post=COALESCE($3, last_post)"

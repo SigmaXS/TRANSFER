@@ -10,7 +10,7 @@ from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import (CallbackQuery, InlineKeyboardButton as Btn, InlineKeyboardMarkup, Message,
+from aiogram.types import (PollAnswer, CallbackQuery, InlineKeyboardButton as Btn, InlineKeyboardMarkup, Message,
                            ReplyKeyboardRemove, WebAppInfo)
 
 from .db import RidesDB
@@ -95,6 +95,50 @@ async def auto_skip(cb: CallbackQuery, rides_db: RidesDB):
         await cb.message.edit_reply_markup(reply_markup=None)
     except Exception:  # noqa: BLE001
         pass
+
+
+FB_ANSWERS = {"here": "✅ Нашёл через Попутчиков", "else": "🔁 Нашёл в другом месте",
+              "none": "😕 Не нашёл", "skip": "🚫 Не поехал"}
+
+
+@router.callback_query(F.data.startswith("fb:"))
+async def feedback_answer(cb: CallbackQuery, rides_db: RidesDB):
+    """Отзыв после поездки: «нашли?» → звёзды → спасибо."""
+    _, post_id, code = cb.data.split(":", 2)
+    post_id = int(post_id)
+    if code.startswith("s"):     # звёзды
+        stars = int(code[1:])
+        await rides_db.feedback_answer(post_id, cb.from_user.id, stars=stars)
+        await cb.answer("Спасибо!")
+        try:
+            await cb.message.edit_text(
+                f"Спасибо за оценку {'⭐' * stars}!\n\nЕсли есть, что улучшить, — напишите в чат: "
+                "🚕 Попутчики → 💬. Мы читаем всё.", reply_markup=None)
+        except Exception:  # noqa: BLE001
+            pass
+        return
+    if code not in FB_ANSWERS:
+        return await cb.answer()
+    await rides_db.feedback_answer(post_id, cb.from_user.id, answer=code)
+    await cb.answer()
+    if code == "skip":
+        try:
+            await cb.message.edit_text("Понятно, спасибо! Удачной следующей поездки 🚕", reply_markup=None)
+        except Exception:  # noqa: BLE001
+            pass
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[[Btn(text="⭐" * n, callback_data=f"fb:{post_id}:s{n}")] for n in (5, 4, 3, 2, 1)])
+    try:
+        await cb.message.edit_text(f"{FB_ANSWERS[code]}\n\nКак вам Попутчики? Оцените от 1 до 5:", reply_markup=kb)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+@router.poll_answer()
+async def poll_answer(pa: PollAnswer, rides_db: RidesDB):
+    """Голос в опросе из рассылки (опрос не анонимный — бот видит ответы)."""
+    if pa.user:
+        await rides_db.poll_vote(pa.poll_id, pa.user.id, list(pa.option_ids))
 
 
 @router.callback_query(F.data.startswith("r:"))

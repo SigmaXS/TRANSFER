@@ -260,6 +260,7 @@ a{color:inherit;text-decoration:none}
 
 <!-- ============ АДМИН-ПАНЕЛЬ ============ -->
 <section class="over" id="o-admin"></section>
+<section class="over" id="o-polls"></section>
 <section class="over" id="o-src"></section>
 
 <!-- ============ КАРТОЧКА ============ -->
@@ -1189,7 +1190,7 @@ async function openAdmin() {
   const when = ts => new Date(ts * 1000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Chisinau' });
   const det = r => { const d = r.data || {}; if (r.type === 'search') return ` ${d.from || '…'} → ${d.to || '…'} (найдено ${d.found})`; if (r.type === 'publish' || r.type === 'route_add') return ` ${d.from} → ${d.to}`; if (r.type === 'detail') return ` ${d.route || ''}`; return '' };
   $('#o-admin').innerHTML = `
-    <div class="hdr"><div class="logo">📊</div><div class="t"><b>Админ-панель</b><span>обновлено ${when(Date.now() / 1000)}</span></div><button class="sq" id="ad-src">📡</button><button class="sq" id="ad-ref">↻</button></div>
+    <div class="hdr"><div class="logo">📊</div><div class="t"><b>Админ-панель</b><span>обновлено ${when(Date.now() / 1000)}</span></div><button class="sq" id="ad-polls">🗳</button><button class="sq" id="ad-src">📡</button><button class="sq" id="ad-ref">↻</button></div>
     <div class="tiles">
       <div class="tile live"><div class="n">${a.online}</div><div class="l">🟢 сейчас в Mini App</div></div>
       <div class="tile"><div class="n">${u.today}${u.new_today ? `<small>+${u.new_today} новых</small>` : ''}</div><div class="l">👥 заходили сегодня</div></div>
@@ -1220,6 +1221,55 @@ async function openAdmin() {
     <div class="grp">${a.recent.map(r => `<div class="it"><div class="t"><b style="font-weight:500">${EV[r.type] || r.type}${esc(det(r))}</b><span>${when(r.ts)} · ${r.username ? '@' + esc(r.username) : 'без @имени'}</span></div></div>`).join('')}</div>`;
   $('#ad-ref').onclick = () => { haptic(); S.overlays.pop(); openAdmin() };
   $('#ad-src').onclick = () => { haptic(); openSources() };
+  $('#ad-polls').onclick = () => { haptic(); openPolls() };
+}
+
+// ---------- опросы и отзывы (админ) ----------
+const FB = { here: '✅ Нашли через Попутчиков', else: '🔁 Нашли в другом месте', none: '😕 Не нашли', skip: '🚫 Не поехали', nothing: '… не ответили' };
+const AUD = { all: 'всем', driver: 'водителям', passenger: 'пассажирам', me: 'только мне (проверка)' };
+async function openPolls() {
+  $('#o-polls').innerHTML = '<div class="skel"></div><div class="skel"></div>';
+  openOver('o-polls');
+  let a; try { a = await api('admin/polls') } catch (e) { $('#o-polls').innerHTML = `<div class="empty"><b>Не загрузилось</b>${esc(e.message)}</div>`; return }
+  const f = a.feedback, fa = f.answers || {}, asked = Object.values(fa).reduce((x, y) => x + y, 0);
+  const bar = (n, max) => `<div class="bar" style="width:${Math.round(n / Math.max(1, max) * 100)}%;min-width:2px"></div>`;
+  const pct = (n, all) => all ? Math.round(n / all * 100) + '%' : '';
+  const date = ts => new Date(ts * 1000).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Chisinau' });
+  $('#o-polls').innerHTML = `
+    <div class="hdr"><div class="logo">🗳</div><div class="t"><b>Опросы и отзывы</b><span>в чате бота</span></div><button class="sq" id="pl-ref">↻</button></div>
+    <div class="lbl"><span>Новый опрос</span></div>
+    <div class="field"><label>Вопрос</label><input id="pl-q" maxlength="300" placeholder="Например: Что добавить в Попутчики?"></div>
+    <div class="field"><label>Варианты — каждый с новой строки (2–10)</label><textarea id="pl-o" rows="4" placeholder="Больше городов
+Отзывы о водителях
+Оплата в приложении"></textarea></div>
+    <div class="field"><label>Кому</label><select id="pl-a" style="width:100%;background:none;border:0;outline:none;font-size:15px;font-weight:600;color:var(--tx)">${['me', 'all', 'driver', 'passenger'].map(k => `<option value="${k}">${k === 'me' ? 'Только мне — проверить, как выглядит' : AUD[k][0].toUpperCase() + AUD[k].slice(1) + (a.audience[k] != null ? ` (${a.audience[k]})` : '')}</option>`).join('')}</select></div>
+    <div class="stack">
+      <button class="btn y big" id="pl-send">🗳 Отправить опрос</button>
+    </div>
+    <p class="note">Придёт в чат бота как опрос Telegram, с уведомлением. Ответы видны здесь. Рассылайте не чаще раза в неделю — иначе бота блокируют.</p>
+    <div class="lbl"><span>Опросы</span></div>
+    ${a.polls.length ? a.polls.map(p => { const max = Math.max(1, ...p.counts); return `<div class="grp" style="padding:12px;margin-bottom:10px">
+      <b style="display:block;margin-bottom:4px">${esc(p.question)}</b>
+      <span class="note" style="margin:0 0 8px;display:block">${date(p.ts)} · ${AUD[p.audience] || p.audience} · доставлено ${p.sent}${p.failed ? `, не дошло ${p.failed}` : ''}${p.done ? '' : ' · отправляется…'} · ответили ${p.voters}</span>
+      ${p.options.map((o, i) => `<div class="drow" style="grid-template-columns:1fr 90px 50px"><b style="font-weight:500">${esc(o)}</b><div style="display:flex;align-items:center">${bar(p.counts[i], max)}</div><span>${p.counts[i]} ${pct(p.counts[i], p.voters)}</span></div>`).join('')}
+    </div>` }).join('') : '<div class="grp"><div class="it"><div class="t"><span>Опросов ещё не было</span></div></div></div>'}
+    <div class="lbl"><span>Отзывы после поездок (${f.days} дней)</span></div>
+    <div class="grp">
+      ${asked ? Object.keys(FB).filter(k => fa[k]).map(k => `<div class="it"><div class="t"><b style="font-weight:500">${FB[k]}</b></div><b>${fa[k]} <small style="color:var(--mut)">${pct(fa[k], asked)}</small></b></div>`).join('') : '<div class="it"><div class="t"><span>Пока никого не спрашивали. Бот спросит автора заявки через 3 часа после поездки (днём, не чаще раза в неделю).</span></div></div>'}
+      ${f.stars_n ? `<div class="it"><div class="t"><b>⭐ Средняя оценка ${f.stars_avg}</b><span>оценили ${f.stars_n} · ${[5, 4, 3, 2, 1].map(s => `${s}★ ${f.stars[s] || 0}`).join(' · ')}</span></div></div>` : ''}
+    </div>
+    ${f.recent.length ? `<div class="lbl"><span>Последние ответы</span></div><div class="grp">${f.recent.map(r => `<div class="it"><div class="ic">${r.kind === 'driver' ? '🚗' : '🙋'}</div><div class="t"><b style="font-weight:500">${esc(r.route)}</b><span>${FB[r.answer] || ''}${r.stars ? ' · ' + '⭐'.repeat(r.stars) : ''} · ${r.username ? '@' + esc(r.username) : 'без @имени'} · ${date(r.ts)}</span></div></div>`).join('')}</div>` : ''}`;
+  $('#pl-ref').onclick = () => { haptic(); S.overlays.pop(); openPolls() };
+  $('#pl-send').onclick = () => {
+    const question = $('#pl-q').value.trim(), options = $('#pl-o').value.split('\n').map(s => s.trim()).filter(Boolean), audience = $('#pl-a').value;
+    if (!question || options.length < 2) return toast('Нужен вопрос и минимум 2 варианта');
+    if (options.length > 10) return toast('Не больше 10 вариантов');
+    const go = async () => {
+      try { const r = await api('admin/poll', { method: 'POST', body: { question, options, audience } }); haptic('medium'); toast(`🗳 Отправляю: ${r.targets}`); setTimeout(openPolls, 2000) } catch (e) { toast(e.message) }
+    };
+    if (audience === 'me') return go();
+    tg.showConfirm(`Отправить опрос ${AUD[audience]} (${a.audience[audience]})?`, ok => ok && go());
+  };
 }
 
 // ---------- источники (админ): что реально приносит каждая группа ----------

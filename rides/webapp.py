@@ -320,6 +320,52 @@ async def autopost_loop(db: RidesDB, notifier) -> None:
             log_.warning("Авторазмещение: %s", e)
 
 
+async def feedback_loop(db: RidesDB, notifier) -> None:
+    """Раз в 10 минут: у кого поездка прошла 3+ часа назад — спросить «нашли?» (днём, 9:00–21:00)."""
+    import asyncio
+    from aiogram.types import InlineKeyboardButton as B, InlineKeyboardMarkup
+    while True:
+        await asyncio.sleep(600)
+        try:
+            if not 9 <= datetime.now(TZ).hour < 21:
+                continue
+            for p in await db.feedback_due(time.time()):
+                await db.feedback_asked(p)    # спрашиваем один раз, даже если не дошло
+                route = html.escape(f"{p.get('from_place') or '?'} → {p.get('to_place') or '?'}")
+                drv = p["kind"] == DRIVER
+                kb = InlineKeyboardMarkup(inline_keyboard=[
+                    [B(text="✅ Да, через Попутчиков", callback_data=f"fb:{p['id']}:here")],
+                    [B(text="🔁 Да, но в другом месте", callback_data=f"fb:{p['id']}:else")],
+                    [B(text="😕 Не нашёл", callback_data=f"fb:{p['id']}:none"),
+                     B(text="🚫 Не поехал", callback_data=f"fb:{p['id']}:skip")]])
+                try:
+                    await notifier.bot.send_message(
+                        p["author_id"], f"👋 Как прошла поездка <b>{route}</b>?\n\n"
+                        + ("Нашли пассажиров?" if drv else "Нашли машину?"), parse_mode="HTML", reply_markup=kb)
+                except Exception as e:  # noqa: BLE001 — заблокировал бота
+                    log_.info("Отзыв %s: %s", p["author_id"], e)
+                await asyncio.sleep(0.1)
+        except Exception as e:  # noqa: BLE001
+            log_.warning("Отзывы: %s", e)
+
+
+async def send_poll(db: RidesDB, notifier, poll_id: int, question: str, options: list[str], targets: list[int]):
+    """Рассылка опроса в чат бота: не быстрее ~20 сообщений в секунду (лимит Telegram)."""
+    import asyncio
+    sent = failed = 0
+    for i, uid in enumerate(targets):
+        try:
+            m = await notifier.bot.send_poll(uid, question=question, options=options, is_anonymous=False)
+            await db.poll_msg(m.poll.id, poll_id, uid)
+            sent += 1
+        except Exception:  # noqa: BLE001 — заблокировал бота / не писал ему
+            failed += 1
+        if i % 20 == 19:
+            await db.poll_progress(poll_id, sent, failed)
+        await asyncio.sleep(0.05)
+    await db.poll_progress(poll_id, sent, failed, True)
+
+
 WATCHER = None   # читатель Telegram-групп (bot.py ставит) — для экрана «Источники»
 
 
@@ -592,6 +638,32 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         await log(user["id"], "auto", {"at": at, "days": days})
         return web.json_response({"ok": True})
 
+    async def admin_polls(request):
+        """Админ: опросы с результатами и отзывы после поездок."""
+        user = await auth(request)
+        if user["id"] not in ADMIN_IDS:
+            raise web.HTTPForbidden(text='{"error":"admin only"}', content_type="application/json")
+        return web.json_response({"polls": await db.polls(), "feedback": await db.feedback_stats(),
+                                  "audience": {a: len(await db.poll_targets(a)) for a in ("all", "driver", "passenger")}})
+
+    async def admin_poll_new(request):
+        """Админ: создать опрос и разослать в чат бота (audience: all / driver / passenger / me — проверить на себе)."""
+        import asyncio
+        user = await auth(request)
+        if user["id"] not in ADMIN_IDS:
+            raise web.HTTPForbidden(text='{"error":"admin only"}', content_type="application/json")
+        b = await body(request)
+        q = str(b.get("question") or "").strip()[:300]
+        opts = [str(o).strip()[:100] for o in (b.get("options") or []) if str(o).strip()][:10]
+        aud = b.get("audience") if b.get("audience") in ("all", "driver", "passenger", "me") else "all"
+        if not q or len(opts) < 2:
+            return web.json_response({"ok": False, "error": "Нужен вопрос и минимум 2 варианта"}, status=400)
+        targets = [user["id"]] if aud == "me" else await db.poll_targets(aud)
+        pid = await db.poll_create(q, opts, aud)
+        asyncio.create_task(send_poll(db, notifier, pid, q, opts, targets))
+        await log(user["id"], "poll", {"audience": aud, "n": len(targets)})
+        return web.json_response({"ok": True, "id": pid, "targets": len(targets)})
+
     async def sources(request):
         """Админ: какие группы приносят заявки, сколько дублей и рекламы, какие молчат."""
         user = await auth(request)
@@ -790,3 +862,5 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
     app.router.add_post("/app/api/auto", auto)
     app.router.add_route("DELETE", "/app/api/auto/{id:\\d+}", auto)
     app.router.add_get("/app/api/admin/sources", sources)
+    app.router.add_get("/app/api/admin/polls", admin_polls)
+    app.router.add_post("/app/api/admin/poll", admin_poll_new)
