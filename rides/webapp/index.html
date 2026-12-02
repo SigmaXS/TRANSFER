@@ -935,23 +935,25 @@ function openShare(it, sent, published = true) {
     <div class="lbl"><span>Текст заявки</span></div>
     <div class="preview">${esc(text)}</div>
     <div class="stack">
-      <button class="btn v big" id="sh-viber">💜 Отправить в Viber-группы</button>
-      <button class="btn big" style="background:#1d3a55;border-color:#2b5278" id="sh-tg">✈️ Отправить в Telegram-группу</button>
       <button class="btn big" id="sh-copy">📋 Скопировать текст</button>
       ${published && typeof it.id === 'number' ? '<button class="btn big" id="sh-auto">🔁 Размещать эту заявку автоматически</button>' : ''}
     </div>
-    <p class="note">Viber откроет «Переслать» с готовым текстом — отметьте сразу несколько групп и нажмите «Отправить».</p>
-    <div class="lbl"><span>Рекомендуемые группы — вступите, если ещё нет</span></div>
-    <div class="grp">${groupRows(g)}</div>`;
-  $('#sh-viber').onclick = () => { haptic('medium'); track('share_viber'); location.href = 'viber://forward?text=' + encodeURIComponent(text) };
-  $('#sh-tg').onclick = () => { haptic('medium'); track('share_tg'); openUrl(`https://t.me/share/url?url=${encodeURIComponent('https://t.me/' + ((S.me && S.me.bot) || 'MI_transferBot'))}&text=${encodeURIComponent(text)}`) };
+    <div class="lbl"><span>Наши группы</span></div>
+    <p class="note" style="margin-top:0">Нажмите на группу — текст скопируется и группа откроется. Вставьте текст и отправьте. Если ещё не в группе — вступите там же.</p>
+    <div class="grp">${groupRows(g, true)}</div>`;
   $('#sh-copy').onclick = () => copy(text, 'Текст скопирован');
+  document.querySelectorAll('#o-share [data-sgo]').forEach(b => b.onclick = async () => {
+    track('share_group'); await copy(text, 'Текст скопирован — вставьте в группе');
+    const u = b.dataset.sgo; setTimeout(() => openUrl(u), 400);
+  });
   const sa = $('#sh-auto'); if (sa) sa.onclick = () => { haptic(); openAuto(it) };
   openOver('o-share');
 }
-function groupRows(g) {
-  return [...g.viber.map(x => `<button class="it" data-act="url" data-url="${esc(x.url)}"><div class="ic" style="background:#2a2550">💜</div><div class="t"><b>${esc(x.name)}</b><span>Viber</span></div><span class="arr" style="font-size:13px;color:var(--acc);font-weight:600">Вступить ›</span></button>`),
-          ...g.telegram.map(x => `<button class="it" data-act="url" data-url="${esc(x.url)}"><div class="ic" style="background:#1d3a55">✈️</div><div class="t"><b>${esc(x.name)}</b><span>Telegram</span></div><span class="arr" style="font-size:13px;color:var(--acc);font-weight:600">Вступить ›</span></button>`)].join('');
+function groupRows(g, send = false) {
+  const go = x => send ? `data-sgo="${esc(x.url)}"` : `data-act="url" data-url="${esc(x.url)}"`;
+  const lab = send ? 'Отправить ›' : 'Вступить ›';
+  return [...g.viber.map(x => `<button class="it" ${go(x)}><div class="ic" style="background:#2a2550">💜</div><div class="t"><b>${esc(x.name)}</b><span>Viber</span></div><span class="arr" style="font-size:13px;color:var(--acc);font-weight:600">${lab}</span></button>`),
+          ...g.telegram.map(x => `<button class="it" ${go(x)}><div class="ic" style="background:#1d3a55">✈️</div><div class="t"><b>${esc(x.name)}</b><span>Telegram</span></div><span class="arr" style="font-size:13px;color:var(--acc);font-weight:600">${lab}</span></button>`)].join('');
 }
 
 // ---------- мои ----------
