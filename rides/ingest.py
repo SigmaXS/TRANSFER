@@ -109,6 +109,30 @@ async def fill_old_phone(db: RidesDB, post: dict) -> None:
         log.exception("номер из прошлой заявки")
 
 
+_FAR_RE = re.compile(r"москв|петербург|питер|европ|германи|польш|чехи|итали|перевоз", re.I)
+_ODD_CHARS_RE = re.compile(r"[{}\[\]|\\«»•@#~^]")
+
+
+def ocr_ad_junk(text: str, p) -> bool:
+    """Картинка перевозчика («ПАССАЖИРСКИЕ ПЕРЕВОЗКИ ПМР • МОСКВА • САНКТ-ПЕТЕРБУРГ»), прочитанная OCR в мусор.
+    Только если нет ни телефона, ни времени, ни даты — у настоящей заявки хоть что-то из этого есть."""
+    from .parsing import _PHONE_RE
+    if p.time or p.date or p.when or p.in_min is not None or _PHONE_RE.search(text):
+        return False
+    if re.search(r"\b(?:нужн|ищу|ищем|кто\b|подвез|возьм)", text, re.I):
+        return False   # «Нужн• 1 м • … С Кишинева» — просьба человека, пусть и распознанная криво
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) < 15:
+        return False
+    upper = sum(c.isupper() for c in letters) / len(letters)
+    # слова со «сломанным» регистром внутри: «ьигКтзо», «ГВОЗкИ», «Огнтkь»
+    broken = sum(1 for w in re.findall(r"[^\W\d_]{3,}", text)
+                 if not (w.islower() or w.isupper() or (w[0].isupper() and w[1:].islower())))
+    odd = len(_ODD_CHARS_RE.findall(text))
+    junk = upper > 0.5 or broken >= 2 or odd >= 3
+    return junk and (bool(_FAR_RE.search(text)) or broken + odd >= 4)
+
+
 async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
                   posted_ts: float | None = None, history: bool = False) -> dict:
     """posted_ts — время сообщения (для истории из приложения); history — не рассылать, только в ленту."""
@@ -129,6 +153,9 @@ async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
     if len(body) < 6:
         return {"ok": True, "skipped": "empty"}
     p = parse_message(body)
+    if ocr_ad_junk(f"{sender or ''}\n{body}", p):
+        log.info("Картинка-реклама (мусор OCR): %s", body[:120].replace("\n", " "))
+        return {"ok": True, "skipped": "not a ride"}
     if not p.places or p.kind not in (PASSENGER, DRIVER):
         if p.kind in (PASSENGER, DRIVER):
             log.info("Похоже на заявку, но город не распознан: %s", body[:200].replace("\n", " "))
