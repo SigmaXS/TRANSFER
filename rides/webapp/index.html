@@ -303,6 +303,7 @@ a{color:inherit;text-decoration:none}
 .tr-grp{border-style:dashed}
 .tr-src{font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap}
 .tr-gtext{font-size:13px;color:var(--tx2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;margin:4px 0}
+.tr-pop{margin-top:8px}.tr-pop .chip{font-size:12.5px}
 </style>
 </head>
 <body>
@@ -1765,7 +1766,8 @@ function trLogSearch() {
 function trBindSearch() {
   const f = $('#trs-from'), t = $('#trs-to'), d = $('#trs-date'); if (!f) return;
   trLogSearch();
-  const upd = () => { TR.q.from = f.value; TR.q.to = t.value; $('#tr-list').innerHTML = trFeedList(); trLogSearch() };
+  const upd = () => { const re = !TR.q.from !== !f.value || !TR.q.to !== !t.value; TR.q.from = f.value; TR.q.to = t.value; store.set('tr_q', { from: f.value, to: t.value });
+    if (re) return trRender(); $('#tr-list').innerHTML = trFeedList(); trLogSearch() };
   f.oninput = upd; t.oninput = upd;
   d.onchange = () => { TR.q.day = d.value; trRender() };
 }
@@ -1841,11 +1843,22 @@ const TR_DIRS = {
   gag: { t: 'Гагаузия ↔ Кишинёв', s: 'Комрат, Чадыр-Лунга, Вулканешты', c: ['Комрат', 'Чадыр-Лунга', 'Вулканешты', 'Конгаз', 'Копчак', 'Бешалма', 'Томай', 'Авдарма', 'Светлый'] },
 };
 const trDirs = () => TR.dirs || [];
-const trTheme = () => { const d = trDirs().find(x => TR_DIRS[x]); return d || 'ua' };
+const trTheme = () => {
+  const q = TR.q || {}, cs = [q.from, q.to].filter(Boolean);
+  for (const d of ['pmr', 'gag', 'ua']) if (cs.some(c => TR_DIRS[d].c.some(x => trIs(x, c)))) return d;
+  return trDirs().find(x => TR_DIRS[x]) || 'ua';
+};
+// популярные маршруты — одной кнопкой в поиск; свой регион (из рекламной ссылки) — первым
+const TR_POP = {
+  ua: [['Одесса', 'Кишинёв'], ['Кишинёв', 'Одесса'], ['Измаил', 'Кишинёв'], ['Киев', 'Кишинёв'], ['Тирасполь', 'Одесса'], ['Одесса', 'Тирасполь']],
+  pmr: [['Тирасполь', 'Кишинёв'], ['Кишинёв', 'Тирасполь'], ['Бендеры', 'Кишинёв'], ['Рыбница', 'Кишинёв']],
+  gag: [['Комрат', 'Кишинёв'], ['Кишинёв', 'Комрат'], ['Чадыр-Лунга', 'Кишинёв'], ['Вулканешты', 'Кишинёв']],
+};
+const trPop = () => { const first = trDirs().find(x => TR_POP[x]); return [...(first ? TR_POP[first] : []), ...['ua', 'pmr', 'gag'].filter(x => x !== first).flatMap(x => TR_POP[x])] };
 const trInDir = (t, d) => [t.from, ...(t.stops || []), t.to].some(c => TR_DIRS[d].c.some(x => trIs(x, c)));
-const trDirOk = t => { const ds = trDirs().filter(x => TR_DIRS[x]); return !ds.length || trDirs().includes('all') || ds.some(d => trInDir(t, d)) };
+const trDirOk = () => true;   // направление ничего не скрывает: кто ищет, тот найдёт (маршрут — в поиске)
 const trCities = () => { const ds = trDirs().filter(x => TR_DIRS[x]); const own = ds.flatMap(d => TR_DIRS[d].c); return [...new Set([...own, 'Кишинёв', ...TR_CITIES])] };
-const trDirName = () => { const ds = trDirs(); if (ds.includes('all') || ds.length > 1) return 'Все направления'; return TR_DIRS[ds[0]] ? TR_DIRS[ds[0]].t : 'Украина ↔ Молдова' };
+const trDirName = () => { const q = TR.q || {}; return q.from && q.to ? `${q.from} → ${q.to}` : 'Украина · Молдова · ПМР · Гагаузия' };
 function trDirScreen(again) {
   const drv = TR.role === 'driver', sel = new Set(again ? trDirs() : []);
   const opts = Object.entries(TR_DIRS).map(([k, d]) => [k, d.t, d.s]);
@@ -1863,6 +1876,8 @@ function trDirScreen(again) {
     if (k === 'all') { sel.clear(); sel.add('all') } else { sel.delete('all'); sel.has(k) ? sel.delete(k) : sel.add(k) } paint() };
   const ok = $('#tr-dirs-ok'); if (ok) ok.onclick = () => sel.size ? save() : toast('Выберите хотя бы одно направление');
 }
+const trMyRoutes = () => ((TR.st.driver || {}).routes || '').split(/[,;\n]/).map(x => x.split(/\s*(?:⇄|↔|→|—|–|\s-\s|-)\s*/).map(y => y.trim()).filter(Boolean)).filter(x => x.length >= 2).map(x => [x[0], x[x.length - 1]]);
+async function trSaveRoutes(rs) { try { await api('tr/routes', { method: 'POST', body: { routes: rs } }); toast('🛣 Маршруты сохранены'); trLoad() } catch (e) { toast(e.message) } }
 function trInviteLink() { const i = TR.st.invite || {}, d = trTheme(); return (i.link || '').replace('start=', `start=${d}_`) }
 function trInvite() {
   const link = trInviteLink(), drv = TR.role === 'driver';
@@ -1879,9 +1894,9 @@ function trSettings() {
       <button class="btn y big" id="tr-invite" style="width:100%">📨 Пригласить</button>
       <button class="btn sm" id="tr-invcopy" style="align-self:center">Скопировать ссылку</button></div>
     <div class="lbl"><span>Настройки</span></div>
-    <div class="tr-box"><div class="tr-row"><b>Направление</b><button class="btn sm" id="tr-dir-edit">Изменить</button></div>
-      <div class="tr-set">${(trDirs().length ? trDirs() : ['ua']).map(d => `<span class="tr-am"><span class="fl ${d}" style="width:18px;height:13px;border-radius:3px"></span> ${d === 'all' ? 'Все направления' : TR_DIRS[d].t}</span>`).join('')}</div>
-      <div class="tr-row" style="margin-top:6px"><b>Язык</b><div class="tr-me" style="flex:0 0 190px">${[['ru', 'RU'], ['uk', 'UA'], ['ro', 'RO']].map(([k, l]) => `<button data-trlang="${k}" class="${lang === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+    ${TR.role === 'driver' && st.driver ? `<div class="tr-box"><div class="tr-row"><b>🛣 Мои маршруты</b><button class="btn sm y" id="tr-rtadd">＋ Добавить</button></div>
+      ${trMyRoutes().map(([a, b], i) => `<div class="tr-row"><span><x-t>${esc(a)}</x-t> ⇄ <x-t>${esc(b)}</x-t></span><button class="btn sm" data-trrtdel="${i}" aria-label="Удалить">✕</button></div>`).join('') || '<div class="tr-sub">Добавьте маршруты — заявки по ним будут наверху, и пришлём их в бот.</div>'}</div>` : ''}
+    <div class="tr-box"><div class="tr-row"><b>Язык</b><div class="tr-me" style="flex:0 0 190px">${[['ru', 'RU'], ['uk', 'UA'], ['ro', 'RO']].map(([k, l]) => `<button data-trlang="${k}" class="${lang === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
     ${(st.subs || []).length ? `<div class="lbl"><span>🔔 Подписки на маршруты</span></div><div class="tr-box">${st.subs.map(x => `<div class="tr-row"><span><x-t>${esc(x.from)}</x-t> → <x-t>${esc(x.to)}</x-t></span><button class="btn sm" data-trsubdel="${x.id}" aria-label="Отписаться">✕</button></div>`).join('')}<div class="tr-sub">Пришлём в бот, как только появится машина.</div></div>` : ''}`;
 }
 async function openTr(tab) {
@@ -1896,8 +1911,8 @@ async function trLoad() {
   if (!store.get('lang', null) && (TR.st.prefs || {}).lang && TR.st.prefs.lang !== I18N.lang) setLang(TR.st.prefs.lang, true);
   TR.dirs = TR.dirs || store.get('tr_dirs', null) || ((TR.st.prefs || {}).dirs || []).filter(Boolean);
   if (!TR.dirs.length) TR.dirs = null;
+  if (!TR.qLoaded) { TR.qLoaded = 1; const lq = store.get('tr_q', null); if (lq && !TR.q.from && !TR.q.to) Object.assign(TR.q, { from: lq.from || '', to: lq.to || '' }) }
   if (!TR.role) return trRoleScreen();
-  if (!TR.dirs) return trDirScreen();
   trRender();
 }
 function trShell(inner) {
@@ -1928,7 +1943,6 @@ function trSetRole(r) {
   TR.role = r; store.set('tr_role', r); haptic('heavy');
   TR.tab = r === 'driver' ? 'reqs' : 'feed';
   api('tr/prefs', { method: 'POST', body: { role: r } }).catch(() => {});
-  if (!TR.dirs) return trDirScreen();
   trRender();
   if (r === 'driver' && !TR.st.driver) trDriverForm();
 }
@@ -1941,6 +1955,7 @@ function trRender() {
     h = `<div class="tr-search"><datalist id="tr-cities">${trCities().map(c => `<option value="${c}">`).join('')}</datalist>
         <div class="tr-sf"><div class="col"><input id="trs-from" list="tr-cities" readonly placeholder="🔵 Откуда" value="${esc(q.from)}"><input id="trs-to" list="tr-cities" readonly placeholder="🟡 Куда" value="${esc(q.to)}"></div><button class="tr-swap" id="trs-swap" aria-label="Поменять местами">⇅</button></div>
         <div class="tr-days">${[['today', 'Сегодня'], ['tomorrow', 'Завтра']].map(([k, l]) => `<button class="chip tog ${q.day === k ? 'on' : ''}" data-trday="${k}">${l}</button>`).join('')}<label class="chip tog tr-cal ${/^\d{4}/.test(q.day) ? 'on' : ''}" aria-label="Выбрать дату"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>${/^\d{4}/.test(q.day) ? `<span>${q.day.slice(8)}.${q.day.slice(5, 7)}</span>` : ''}<input type="date" id="trs-date" value="${/^\d{4}/.test(q.day) ? q.day : ''}"></label></div></div>
+      ${!q.from && !q.to ? `<div class="tr-kinds tr-pop">${trPop().slice(0, 10).map(([a, b]) => `<button class="chip" data-trpop="${esc(a)}|${esc(b)}">${esc(a)} → ${esc(b)}</button>`).join('')}</div>` : ''}
       <div class="tr-kinds">${[['', 'Все'], ['car', TR_VT.car[0]], ['bus', TR_VT.bus[0]], ['now', '⚡ Трансфер']].map(([k, l]) => `<button class="chip tog ${(q.kind || '') === k ? 'on' : ''}" ${k === 'now' ? 'data-trnow' : `data-trkind="${k}"`}>${l}</button>`).join('')}</div>
       <div class="tr-khint">${q.kind ? TR_VT[q.kind][1] : 'Нужно срочно — «⚡ Трансфер»: машина только под вас, сразу'}</div>
       ${q.driver ? `<div class="chips" style="margin-bottom:10px"><button class="chip on" data-trnodrv>Только <x-t>${esc(q.driverName || 'этот водитель')}</x-t> ✕</button></div>` : ''}
@@ -2152,6 +2167,9 @@ $('#o-tr').onclick = async e => {
   let x;
   if ((x = g('[data-trrole]'))) trSetRole(x.dataset.trrole);
   else if ((x = g('[data-trnow]'))) trNowForm();
+  else if ((x = g('[data-trpop]'))) { haptic(); const [a, b] = x.dataset.trpop.split('|'); Object.assign(TR.q, { from: a, to: b }); store.set('tr_q', { from: a, to: b }); trRender() }
+  else if ((x = g('[data-trrtdel]'))) { haptic(); const rs = trMyRoutes(); rs.splice(+x.dataset.trrtdel, 1); trSaveRoutes(rs) }
+  else if ((x = g('#tr-rtadd'))) { haptic(); pickPlace('Откуда', false, a => a && pickPlace('Куда', false, b => b && trSaveRoutes([...trMyRoutes(), [a, b]]))) }
   else if ((x = g('[data-trkind]'))) { haptic(); TR.q.kind = x.dataset.trkind; trRender() }
   else if ((x = g('[data-trnw]'))) { haptic(); TR.nowWhen = x.dataset.trnw; $$('[data-trnw]').forEach(b => b.classList.toggle('on', b === x)); const w = $('#trn-wa'); if (w) $('#o-tr').dispatchEvent(new Event('input')) }
   else if ((x = g('[data-trrvedit]'))) {

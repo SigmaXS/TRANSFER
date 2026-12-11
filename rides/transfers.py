@@ -132,6 +132,20 @@ def reach_kb(phone: str, wa_text: str = "") -> list:
              B(text="🟢 WhatsApp", url=f"https://wa.me/{digits}" + (f"?text={quote(wa_text)}" if wa_text else ""))]]
 
 
+def route_pairs(text: str | None) -> list:
+    """«Тирасполь ⇄ Одесса, Тирасполь ⇄ Кишинёв» → [(Тирасполь, Одесса), …]; ⇄ / — / - / → — обе стороны."""
+    out = []
+    for part in re.split(r"[,;\n]", text or ""):
+        ab = [x.strip() for x in re.split(r"\s*(?:⇄|↔|→|—|–|\s-\s|-)\s*", part.strip()) if x.strip()]
+        if len(ab) >= 2:
+            out.append((ab[0], ab[-1]))
+    return out
+
+
+def on_routes(pairs, frm, dst) -> bool:
+    return any((same_city(a, frm) and same_city(b, dst)) or (same_city(a, dst) and same_city(b, frm)) for a, b in pairs)
+
+
 def allowed(uid: int) -> bool:
     return PUBLIC or uid in ADMIN_IDS
 
@@ -634,14 +648,16 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             out["driver"]["photos"] = len(me["photos"])
         today = datetime.now(TZ).strftime("%Y-%m-%d")
         # запросы пассажиров «ищу машину» — видят водители (и админ)
+        my_routes = route_pairs(me.get("routes")) if me else []
         if me or uid in ADMIN_IDS:
             offered = {r["request_id"]: dict(r) for r in await tr.pool.fetch(
                 "SELECT request_id, price, status FROM tr_offers WHERE driver_id=$1", uid)}
             out["requests"] = [{"id": r["id"], "from": r["frm"], "to": r["dst"], "day": r["day"], "when": day_label(r["day"]),
                                 "seats": r["seats"], "note": r["note"], "name": (r["pname"] or "").split(" ")[0],
                                 "mine": r["passenger_id"] == uid, "offer": offered.get(r["id"]),
-                                "match": bool(me) and any(same_city(r["frm"], t["from"]) and same_city(r["dst"], t["to"])
-                                                          for t in my_trips)} for r in await tr.pool.fetch(
+                                "match": bool(me) and (any(same_city(r["frm"], t["from"]) and same_city(r["dst"], t["to"])
+                                                           for t in my_trips) or on_routes(my_routes, r["frm"], r["dst"]))}
+                               for r in await tr.pool.fetch(
                 "SELECT * FROM tr_requests WHERE active AND day >= $1 ORDER BY day, id LIMIT 60", today)]
         my_req = []
         for r in await tr.pool.fetch("SELECT * FROM tr_requests WHERE passenger_id=$1 AND day >= $2 ORDER BY day DESC, id DESC "
@@ -842,6 +858,17 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
     async def review_admin_del(request):
         await admin_only(request)
         await tr.pool.execute("DELETE FROM tr_reviews WHERE id=$1", int(request.match_info["id"]))
+        return web.json_response({"ok": True})
+
+    async def routes_save(request):
+        """Водитель: «Мои маршруты» — по ним заявки пассажиров наверху и уведомления."""
+        user = await user_ok(request)
+        if not await tr.driver(user["id"]):
+            return web.json_response({"error": "Сначала заполните профиль водителя"}, status=400)
+        b = await body(request)
+        pairs = [(str(a).strip()[:40], str(c).strip()[:40]) for a, c in (b.get("routes") or [])[:12] if str(a).strip() and str(c).strip()]
+        await tr.pool.execute("UPDATE tr_drivers SET routes=$2, updated_at=$3 WHERE user_id=$1", user["id"],
+                              ", ".join(f"{a} ⇄ {c}" for a, c in pairs), time.time())
         return web.json_response({"ok": True})
 
     async def search_log(request):
@@ -1191,6 +1218,7 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
     r.add_post("/app/api/tr/request", req_add)
     r.add_post("/app/api/tr/urgent", urgent)
     r.add_post("/app/api/tr/search", search_log)
+    r.add_post("/app/api/tr/routes", routes_save)
     r.add_post("/app/api/tr/admin/review", review_admin)
     r.add_route("DELETE", "/app/api/tr/admin/review/{id:\\d+}", review_admin_del)
     r.add_post("/app/api/tr/prefs", prefs)
