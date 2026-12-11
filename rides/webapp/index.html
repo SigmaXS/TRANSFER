@@ -299,7 +299,6 @@ a{color:inherit;text-decoration:none}
       <div class="qh" id="c-ret-time" style="display:none"><div class="field"><label>Обратно в</label><input type="time" id="c-rt"></div><div class="field"><label>До</label><input type="time" id="c-rt2"></div></div>
       <button class="it" id="c-parcels"><div class="ic">📦</div><div class="t"><b>Беру посылки</b></div><div class="sw"></div></button>
     </div>
-    <div class="field"><label>Цена (необязательно)</label><input id="c-price" placeholder="Например: 100 лей"></div>
   </div>
   <div class="field" style="display:flex;align-items:center;justify-content:space-between"><div><label id="c-count-l">Сколько человек</label></div><div class="stepper"><button id="c-minus">−</button><b id="c-count">1</b><button id="c-plus">＋</button></div></div>
   <div class="field"><label>Телефон</label><input type="tel" id="c-phone" placeholder="0 6xx xx xxx" inputmode="tel"></div>
@@ -317,6 +316,15 @@ a{color:inherit;text-decoration:none}
 
 <!-- ============ ВЫБОР ГОРОДА ============ -->
 <div class="sheet" id="tw-sheet"></div>
+<div class="sheet" id="role-sheet"><div class="box">
+  <div class="grab"></div>
+  <b style="font-size:20px;text-align:center;margin:4px 0 2px">Кто вы?</b>
+  <p class="sub2" style="text-align:center;margin:0 0 12px">Покажу нужные поездки. Поменять можно в профиле</p>
+  <div class="grp">
+    <button class="it" data-first-role="passenger"><div class="ic">🙋</div><div class="t"><b>Пассажир</b><span>ищу машину — покажу водителей</span></div><span class="arr">›</span></button>
+    <button class="it" data-first-role="driver"><div class="ic">🚗</div><div class="t"><b>Водитель</b><span>ищу пассажиров — покажу, кто ищет машину</span></div><span class="arr">›</span></button>
+  </div>
+</div></div>
 <div class="sheet" id="sheet"><div class="box">
   <div class="grab"></div>
   <div class="field" style="margin:0"><label id="sh-title">Откуда</label><input id="sh-q" placeholder="Город или село" autocomplete="off"></div>
@@ -828,13 +836,13 @@ function composeData() {
   return { kind: S.c.kind, from: S.c.from, to: S.c.to, day: S.c.day, count: S.c.count,
     pickup: $('#c-pickup').value.trim(), dropoff: $('#c-dropoff').value.trim(), time: $('#c-time').value, time2: $('#c-time2').value,
     ret: S.c.kind === 'driver' && $('#c-ret .sw').classList.contains('on'), rt: $('#c-rt').value, rt2: $('#c-rt2').value,
-    parcels: S.c.kind === 'driver' && $('#c-parcels .sw').classList.contains('on'), price: S.c.kind === 'driver' ? $('#c-price').value.trim() : '',
+    parcels: S.c.kind === 'driver' && $('#c-parcels .sw').classList.contains('on'), 
     car: S.c.kind === 'driver' ? (P().car || '') : '', phone: $('#c-phone').value.trim(),
     contacts: [...$$('#c-contacts [data-c]')].filter(b => b.classList.contains('on')).map(b => b.dataset.c),
     comment: $('#c-comment').value.trim() };
 }
 function updateComposePreview() { $('#c-preview').textContent = buildText(composeData()) }
-['#c-pickup', '#c-dropoff', '#c-time', '#c-time2', '#c-rt', '#c-rt2', '#c-price', '#c-phone', '#c-comment'].forEach(id => $(id).addEventListener('input', updateComposePreview));
+['#c-pickup', '#c-dropoff', '#c-time', '#c-time2', '#c-rt', '#c-rt2', '#c-phone', '#c-comment'].forEach(id => $(id).addEventListener('input', updateComposePreview));
 $('#c-copy').onclick = () => { if (!S.c.from || !S.c.to) return toast('Укажите откуда и куда'); track('copy'); copy(buildText(composeData()), 'Текст заявки скопирован') };
 $('#c-groups').onclick = () => {
   if (!S.c.from || !S.c.to) return toast('Укажите откуда и куда');
@@ -910,7 +918,7 @@ $('#c-publish').onclick = async () => {
   try {
     const d = composeData(), text = buildText(d);
     const r = await api('publish', { method: 'POST', body: { kind: S.c.kind, from: S.c.from, to: S.c.to, day: S.c.day, time: d.time, count: S.c.count, phone, comment: d.comment, text } });
-    haptic('heavy'); ['#c-comment', '#c-time', '#c-time2', '#c-dropoff', '#c-rt', '#c-rt2', '#c-price'].forEach(id => $(id).value = '');
+    haptic('heavy'); ['#c-comment', '#c-time', '#c-time2', '#c-dropoff', '#c-rt', '#c-rt2'].forEach(id => $(id).value = '');
     r.item.share = text;
     await loadMe();
     S.overlays = S.overlays.filter(x => x !== 'o-compose');
@@ -1404,6 +1412,16 @@ function askWrite(force) {
     });
   } catch {}
 }
+// первый вход: «Кто вы?» — водитель или пассажир, потом обучение
+function askRole(then) {
+  const sh = $('#role-sheet'); sh.classList.add('on');
+  $$('[data-first-role]').forEach(b => b.onclick = async () => {
+    haptic('heavy'); const role = b.dataset.firstRole; sh.classList.toggle('on', false); store.set('role_chosen', 1);
+    S.me.role = role; S.mode = role === 'driver' ? 'passenger' : 'driver'; loadRides(); renderProfile();
+    try { await api('role', { method: 'POST', body: { role } }) } catch (e) { toast(e.message) }
+    if (then) setTimeout(then, 500);
+  });
+}
 (async function init() {
   renderDays(); renderRoute();
   if (!tg || !tg.initData) {
@@ -1422,7 +1440,8 @@ function askWrite(force) {
   if (pid) { try { openDetail((await api('post?id=' + pid)).item) } catch {} }
   else if (new URLSearchParams(location.search).get('v') === 'chat') { C.goto = +new URLSearchParams(location.search).get('r') || 0; C.goReply = true; openChat() }   // «↩️ Ответить» из бота
   else if (new URLSearchParams(location.search).get('v') === 'post') openCompose(S.mode === 'driver' ? 'passenger' : 'driver');   // «📢 Хочу поехать» из бота
-  else if (!store.get('tour_done', 0)) setTimeout(() => { if (!S.overlays.length && S.tab === 'search') startTour() }, 1500);   // первый вход — обучение
+  else if (!store.get('tour_done', 0) && !store.get('role_chosen', 0)) setTimeout(() => askRole(() => { if (!S.overlays.length && S.tab === 'search') startTour() }), 600);   // первый вход — «Кто вы?», потом обучение
+  else if (!store.get('tour_done', 0)) setTimeout(() => { if (!S.overlays.length && S.tab === 'search') startTour() }, 1500);
   else setTimeout(() => askWrite(false), 4000);
 })();
 </script>
