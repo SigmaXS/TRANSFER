@@ -28,7 +28,8 @@ PUBLIC = os.environ.get("TRANSFERS_PUBLIC", "0") == "1"
 ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_CHAT_ID", "1657186014").replace(" ", "").split(",") if x}
 MAX_PHOTOS = 5
 AMENITIES = {"wifi": "Wi-Fi", "ac": "Кондиционер", "bag": "Большой багаж", "parcel": "Посылки", "usb": "Зарядка",
-             "nosmoke": "Не курят", "smoke": "Можно курить", "pets": "Можно с животными", "child": "Детское кресло"}
+             "nosmoke": "Не курят", "smoke": "Можно курить", "pets": "Можно с животными", "child": "Детское кресло",
+             "instant": "Мгновенная бронь", "women": "Только для женщин"}
 BOT = None   # bot.py ставит: нужен веб-части для фото и уведомлений
 
 SCHEMA = """
@@ -479,7 +480,10 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
                 parse_mode="HTML", reply_markup=booking_kb(bid))
         except Exception as e:  # noqa: BLE001
             log.info("book notify: %s", e)
-        return web.json_response({"ok": True, "id": bid})
+        d = await tr.driver(t["driver_id"]) or {}
+        if "instant" in (d.get("amenities") or []):      # мгновенная бронь: без ожидания «Принять»
+            await decide(tr, bid, t["driver_id"], True)
+        return web.json_response({"ok": True, "id": bid, "instant": "instant" in (d.get("amenities") or [])})
 
     async def booking_act(request):
         user = await user_ok(request)

@@ -1463,7 +1463,7 @@ const TR = { tab: 'feed', st: null, view: null, map: null, mapTimer: null };
 const TR_CITIES = ['Одесса', 'Кишинёв', 'Тирасполь', 'Бендеры', 'Измаил', 'Паланка', 'Яссы', 'Киев', 'Николаев', 'Рыбница', 'Бельцы', 'Комрат', 'Кагул', 'Белгород-Днестровский'];
 const TR_TAGS_D = ['Вовремя', 'Чистая машина', 'Вежливый', 'Помог с багажом', 'Аккуратно водит', 'Опоздал'];
 const TR_ST = { pending: ['ждёт ответа водителя', 'pend'], accepted: ['подтверждена', 'ok'], declined: ['отказ', 'no'], cancelled: ['отменена', 'no'] };
-const AM_IC = { wifi: '📶', ac: '❄️', bag: '🧳', parcel: '📦', usb: '🔌', nosmoke: '🚭', smoke: '🚬', pets: '🐾', child: '👶' };
+const AM_IC = { wifi: '📶', ac: '❄️', bag: '🧳', parcel: '📦', usb: '🔌', nosmoke: '🚭', smoke: '🚬', pets: '🐾', child: '👶', instant: '⚡', women: '👩' };
 const trStars = r => r.rating ? `★ ${r.rating}` : '★ новый';
 const trPhoto = (uid, i) => `/app/tr/photo/${uid}/${i}`;
 const amChips = (list, all) => list.map(a => `<span class="tr-am">${AM_IC[a] || '•'} ${esc((all || {})[a] || a)}</span>`).join('');
@@ -1588,15 +1588,15 @@ async function trTrip(id) {
       <div class="field" style="display:flex;align-items:center;justify-content:space-between"><label>Мест</label><div class="stepper"><button id="trb-minus">−</button><b id="trb-n">1</b><button id="trb-plus">＋</button></div></div>
       <div class="qh"><div class="field"><label>Имя</label><input id="trb-name" value="${esc(prof.name || S.me.name || '')}"></div><div class="field"><label>Телефон</label><input id="trb-phone" type="tel" value="${esc(prof.phone || store.get('phone', ''))}"></div></div>
       <div class="field"><label>Сообщение водителю</label><input id="trb-msg" placeholder="Нас двое, один чемодан"></div>
-      <button class="btn y big" id="trb-go" style="width:100%">Отправить заявку · <span id="trb-sum">${t.price}</span> лей</button>
+      <button class="btn y big" id="trb-go" style="width:100%">${t.driver.amenities.includes('instant') ? '⚡ Забронировать' : 'Отправить заявку'} · <span id="trb-sum">${t.price}</span> лей</button>
       <p class="tr-sub">Телефон водителя придёт, как только он примет заявку. Оплата водителю при посадке.</p></div>`);
   $('#o-tr').scrollTop = 0;
   const upd = () => { $('#trb-n').textContent = seats; $('#trb-sum').textContent = seats * t.price };
   $('#trb-minus').onclick = () => { seats = Math.max(1, seats - 1); upd() };
   $('#trb-plus').onclick = () => { seats = Math.min(t.free || 1, seats + 1); upd() };
   $('#trb-go').onclick = async () => {
-    try { await api('tr/book', { method: 'POST', body: { trip_id: t.id, seats, name: $('#trb-name').value, phone: $('#trb-phone').value, msg: $('#trb-msg').value } });
-      haptic('heavy'); toast('✅ Заявка у водителя'); TR.tab = 'mine'; trLoad() } catch (e) { toast(e.message) }
+    try { const r = await api('tr/book', { method: 'POST', body: { trip_id: t.id, seats, name: $('#trb-name').value, phone: $('#trb-phone').value, msg: $('#trb-msg').value } });
+      haptic('heavy'); toast(r.instant ? '⚡ Место ваше — телефон водителя в боте' : '✅ Заявка у водителя'); TR.tab = 'mine'; trLoad() } catch (e) { toast(e.message) }
   };
 }
 function trLeaflet() {
