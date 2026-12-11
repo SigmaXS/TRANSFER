@@ -327,6 +327,20 @@ def _month_date(norm: str) -> str | None:
     return f"{day:02d}.{month:02d}" if month and 1 <= day <= 31 else None
 
 
+# Объявления о незаконном выезде мужчин из Украины (в обход КПП, «военнообязанные») — не публикуем
+_ILLEGAL_CROSSING_RE = re.compile(
+    r"военнообяз|військовозобов|ухилянт|\bвлк\b|белый\s+билет|непризывн|зел[её]нк|"
+    r"(?:вывоз|вывез|выезд|переправ|эвакуац|перевоз|вивез|виїзд|переправ)\w*\s+(?:\w+\s+)?(?:мужчин|чоловік)|"
+    r"мужчин\w*\s+(?:от\s+)?(?:18|призывн)|чоловік\w*\s+(?:від\s+)?18|"
+    r"(?:в\s+)?обход\w*\s+(?:кпп|границ|пункт)|без\s+(?:пересечения\s+|прохождения\s+)?(?:кпп|пункт\w*\s+пропуск)|"
+    r"через\s+(?:лес|реку|поле|поля|днестр|прут)\b|кордон\s+допомог",
+    re.I)
+
+
+def illegal_crossing(text: str) -> bool:
+    return bool(_ILLEGAL_CROSSING_RE.search(text or ""))
+
+
 def parse_message(text: str) -> Parsed:
     norm = normalize(text)
     p = Parsed(text=text)

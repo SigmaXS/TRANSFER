@@ -152,6 +152,10 @@ async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
         return {"ok": all(r.get("ok") for r in res), "split": len(res), "items": res}
     if len(body) < 6:
         return {"ok": True, "skipped": "empty"}
+    from .parsing import illegal_crossing
+    if illegal_crossing(body):
+        log.info("Незаконный выезд — пропускаю: %s", body[:120].replace("\n", " "))
+        return {"ok": True, "skipped": "not a ride"}
     p = parse_message(body)
     if ocr_ad_junk(f"{sender or ''}\n{body}", p):
         log.info("Картинка-реклама (мусор OCR): %s", body[:120].replace("\n", " "))
