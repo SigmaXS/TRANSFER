@@ -26,6 +26,7 @@ from .timeparse import TZ
 log = logging.getLogger("rides.transfers")
 
 PUBLIC = os.environ.get("TRANSFERS_PUBLIC", "0") == "1"
+HOTLINE = os.environ.get("TR_HOTLINE", "").strip()   # «⚡ Уехать сейчас»: номер диспетчера (Railway → Variables)
 ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_CHAT_ID", "1657186014").replace(" ", "").split(",") if x}
 MAX_PHOTOS = 5
 AMENITIES = {"wifi": "Wi-Fi", "ac": "Кондиционер", "bag": "Большой багаж", "parcel": "Посылки", "usb": "Зарядка",
@@ -64,6 +65,9 @@ CREATE TABLE IF NOT EXISTS tr_subs (
 CREATE TABLE IF NOT EXISTS tr_offers (
     id SERIAL PRIMARY KEY, request_id INT, driver_id BIGINT, price INT, at TEXT, note TEXT, status TEXT DEFAULT 'pending',
     created_at DOUBLE PRECISION, decided_at DOUBLE PRECISION, UNIQUE (request_id, driver_id));
+CREATE TABLE IF NOT EXISTS tr_urgent (
+    id SERIAL PRIMARY KEY, user_id BIGINT, name TEXT, phone TEXT, username TEXT, frm TEXT, dst TEXT, seats INT, at TEXT,
+    note TEXT, created_at DOUBLE PRECISION);
 """
 
 # одинаковые города в разном написании: «Одеса», «Odessa», «Chișinău» …
@@ -557,7 +561,7 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         mine = [await booking_out(dict(b), uid) for b in await tr.pool.fetch(
             "SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.price, t.pickup FROM tr_bookings b JOIN tr_trips t "
             "ON t.id=b.trip_id WHERE b.passenger_id=$1 AND t.at > $2 ORDER BY t.at DESC LIMIT 30", uid, now - 7 * 86400)]
-        out = {"public": PUBLIC, "admin": uid in ADMIN_IDS, "amenities": AMENITIES, "feed": feed, "my_trips": my_trips,
+        out = {"public": PUBLIC, "admin": uid in ADMIN_IDS, "hotline": HOTLINE, "amenities": AMENITIES, "feed": feed, "my_trips": my_trips,
                "my_bookings": mine, "driver": None}
         if me:
             out["driver"] = {k: me.get(k) for k in ("name", "phone", "car", "plate", "seats", "amenities", "routes",
@@ -842,6 +846,37 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             eta = {"km": round(dist, 1), "min": max(1, round(dist / 40 * 60))}
         return web.json_response({"driver": drv, "passenger": pas, "eta": eta, "i_am_driver": uid == bk["driver_id"]})
 
+    async def urgent(request):
+        """⚡ Уехать сейчас: человек просит перезвонить — диспетчеру сразу 🚨 с кнопками звонка."""
+        user = await user_ok(request)
+        b = await body(request)
+        frm, dst = str(b.get("from") or "").strip()[:40], str(b.get("to") or "").strip()[:40]
+        name = str(b.get("name") or user.get("first_name") or "").strip()[:40]
+        phone = re.sub(r"[^\d+ ]", "", str(b.get("phone") or "")).strip()[:20]
+        seats = max(1, min(8, int(b.get("seats") or 1)))
+        at = str(b.get("when") or "сейчас").strip()[:20]
+        note = str(b.get("note") or "").strip()[:200]
+        if not frm or not dst:
+            return web.json_response({"error": "Укажите откуда и куда"}, status=400)
+        if len(re.sub(r"\D", "", phone)) < 6:
+            return web.json_response({"error": "Укажите телефон — мы перезвоним"}, status=400)
+        await tr.pool.execute(
+            "INSERT INTO tr_urgent (user_id, name, phone, username, frm, dst, seats, at, note, created_at) "
+            "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", user["id"], name, phone, user.get("username"), frm, dst, seats, at,
+            note, time.time())
+        route = f"{frm} → {dst}"
+        tgu = f" · @{user['username']}" if user.get("username") else ""
+        text = f"Здравствуйте, {name}! По трансферу {route}, {seats} чел., {at}."
+        for a in ADMIN_IDS:
+            try:
+                await BOT.send_message(a, f"⚡ <b>Срочный трансфер</b>\n{html.escape(route)} · {seats} чел. · {html.escape(at)}\n"
+                                       f"👤 {html.escape(name)} · 📞 {html.escape(phone)}{html.escape(tgu)}"
+                                       + (f"\n«{html.escape(note)}»" if note else "") + "\n\nПерезвоните в течение 5 минут:",
+                                       parse_mode="HTML", reply_markup=InlineKeyboardMarkup(inline_keyboard=reach_kb(phone, text)))
+            except Exception:  # noqa: BLE001
+                pass
+        return web.json_response({"ok": True})
+
     async def req_add(request):
         user = await user_ok(request)
         b = await body(request)
@@ -996,6 +1031,7 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
     r.add_get("/app/api/tr/loc/{id:\\d+}", loc)
     r.add_post("/app/api/tr/verify/{uid:\\d+}", verify)
     r.add_post("/app/api/tr/request", req_add)
+    r.add_post("/app/api/tr/urgent", urgent)
     r.add_post("/app/api/tr/prefs", prefs)
     r.add_post("/app/api/tr/sub", sub_add)
     r.add_route("DELETE", "/app/api/tr/sub/{id:\\d+}", sub_del)

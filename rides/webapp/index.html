@@ -261,6 +261,21 @@ a{color:inherit;text-decoration:none}
 .tr-reach{align-items:center}.tr-ic{width:46px;height:40px;padding:0!important;display:grid;place-items:center}.tr-ic .bi{width:28px;height:28px;vertical-align:0}
 .lang-btn{font-size:12px!important;font-weight:800;letter-spacing:.03em}
 .tr-lang{position:absolute;right:70px;top:10px;font-size:11px;font-weight:800;color:#fff;background:#0006;border:1px solid #fff5;border-radius:9px;padding:3px 8px;z-index:1}
+
+/* ⚡ Уехать сейчас — плавающая молния */
+.tr-bolt{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(86px + env(safe-area-inset-bottom,0px));width:62px;height:62px;border:0;padding:0;background:none;z-index:30;animation:trBob 2.6s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
+.tr-bolt::before{content:"";position:absolute;inset:-14px;border-radius:50%;background:repeating-conic-gradient(from 0deg,#ffd50088 0 7deg,transparent 7deg 22deg);-webkit-mask:radial-gradient(circle,transparent 46%,#000 50%,transparent 72%);mask:radial-gradient(circle,transparent 46%,#000 50%,transparent 72%);animation:trSpin 9s linear infinite}
+.tr-bolt::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a0,#ffc400 45%,#ff7a00);box-shadow:0 0 22px #ffb30099,0 0 46px #ff8a0055,0 6px 16px #0006}
+.tr-bolt svg{position:relative;z-index:1;width:34px;height:34px;margin:14px;filter:drop-shadow(0 0 4px #fff8)}
+.tr-bolt:active{transform:scale(.92)}
+@keyframes trBob{0%,100%{translate:0 0}50%{translate:0 -9px}}
+@keyframes trSpin{to{rotate:360deg}}
+@media (prefers-reduced-motion:reduce){.tr-bolt,.tr-bolt::before{animation:none}}
+.tr-now{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid #ffc40066;border-radius:18px;padding:14px;margin:6px 0 84px;background:linear-gradient(135deg,#ffc40026,#ff7a0014);color:var(--tx);font:inherit}
+.tr-now i{flex:0 0 44px;height:44px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff3a0,#ffc400 45%,#ff7a00);box-shadow:0 0 16px #ffb30088;font-style:normal}
+.tr-now i svg{width:24px;height:24px}
+.tr-now b{display:block;font-size:16px}.tr-now span{font-size:13px;color:var(--mut)}
+.tr-when{display:flex;gap:6px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -623,7 +638,7 @@ document.addEventListener('click', e => {
     const go = `${location.origin}/app/go?t=${act === 'viber' ? 'viber' : 'tel'}&n=${encodeURIComponent(intl(a.dataset.ph))}`;
     if (tg && tg.openLink) tg.openLink(go); else location.href = go;
   }
-  else if (act === 'wa') openUrl('https://wa.me/' + intl(a.dataset.ph).replace(/\D/g, ''));
+  else if (act === 'wa') openUrl('https://wa.me/' + intl(a.dataset.ph).replace(/\D/g, '') + (a.dataset.text ? '?text=' + encodeURIComponent(a.dataset.text) : ''));
   else if (act === 'tgph') openUrl('https://t.me/' + intl(a.dataset.ph));
   else if (act === 'copy') copy(pretty(a.dataset.ph), 'Номер скопирован');
   else if (act === 'tg') openUrl('https://t.me/' + a.dataset.u);
@@ -1690,6 +1705,33 @@ function trPhoneOk() {
   if (!tg || !tg.requestContact) return toast('Обновите Telegram, чтобы подтвердить номер');
   tg.requestContact(ok => { if (ok) { toast('✅ Номер отправлен — проверяю…'); setTimeout(trLoad, 2500) } else toast('Без номера значок не появится') });
 }
+
+// ---------- ⚡ Уехать сейчас ----------
+const IC_BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="bg-bolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff1b8"/></linearGradient></defs><path d="M13.6 1.8 4.4 13.6h6.3l-1.5 8.6 9.4-12.3h-6.4z" fill="url(#bg-bolt)" stroke="#c45a00" stroke-width="1.1" stroke-linejoin="round"/></svg>';
+const trNowCard = () => `<button class="tr-now" data-trnow><i>${IC_BOLT}</i><div><b>Уехать сейчас</b><span>Нет времени ждать? Закажите трансфер — найдём машину за вас.</span></div></button>`;
+function trNowForm() {
+  haptic('heavy');
+  const q = TR.q || {}, prof = S.me.profile || {}, hot = TR.st.hotline;
+  TR.nowWhen = TR.nowWhen || 'сейчас';
+  $('#o-tr').innerHTML = trShell(`<button class="tr-back" id="tr-back">‹ Назад</button><div class="tr-box tr-hl"><b style="font-size:19px;display:flex;gap:8px;align-items:center"><span class="tr-now" style="all:unset"><i style="display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a0,#ffc400 45%,#ff7a00)">${IC_BOLT.replace('<svg', '<svg style="width:20px;height:20px"')}</i></span>Уехать сейчас</b>
+    <span class="tr-sub">Нет времени ждать? Скажите, куда — найдём машину за вас и перезвоним.</span>
+    <datalist id="tr-cities">${trCities().map(c => `<option value="${c}">`).join('')}</datalist>
+    <div class="qh"><div class="field"><label>Откуда</label><input id="trn-from" list="tr-cities" placeholder="Тирасполь" value="${esc(q.from || '')}"></div><div class="field"><label>Куда</label><input id="trn-to" list="tr-cities" placeholder="Одесса" value="${esc(q.to || '')}"></div></div>
+    <div class="tr-when">${['сейчас', 'через 1 час', 'через 2 часа', 'сегодня вечером'].map(w => `<button class="chip tog ${TR.nowWhen === w ? 'on' : ''}" data-trnw="${w}">${w}</button>`).join('')}</div>
+    <div class="qh"><div class="field"><label>Человек</label><input id="trn-seats" type="number" min="1" max="8" value="1"></div><div class="field"><label>Телефон</label><input id="trn-phone" type="tel" value="${esc(prof.phone || store.get('phone', ''))}"></div></div>
+    <div class="field"><label>Комментарий</label><input id="trn-note" placeholder="Багаж, ребёнок, адрес"></div>
+    <button class="btn y big" id="trn-go" style="width:100%">⚡ Перезвоните мне</button>
+    ${hot ? `<div class="tr-sub" style="text-align:center">или сразу сами</div>
+      <div class="tr-reach"><button class="btn sm" data-act="call" data-ph="${esc(hot)}">📞 Позвонить</button><button class="btn sm tr-ic" aria-label="Telegram" data-act="tgph" data-ph="${esc(hot)}">${IC_TG}</button><button class="btn sm tr-ic" aria-label="Viber" data-act="viber" data-ph="${esc(hot)}">${IC_VB}</button><button class="btn sm tr-ic" aria-label="WhatsApp" data-act="wa" data-ph="${esc(hot)}" id="trn-wa">${IC_WA}</button></div>` : ''}</div>`);
+  $('#o-tr').scrollTop = 0;
+  const v = id => $('#trn-' + id).value.trim();
+  const waText = () => `Здравствуйте! Нужен трансфер ${v('from') || '…'} → ${v('to') || '…'}, ${v('seats') || 1} чел., ${TR.nowWhen}.`;
+  const wa = $('#trn-wa'); if (wa) { const upd = () => wa.dataset.text = waText(); upd(); $('#o-tr').addEventListener('input', upd) }
+  $('#trn-go').onclick = async () => {
+    try { await api('tr/urgent', { method: 'POST', body: { from: v('from'), to: v('to'), seats: +v('seats') || 1, phone: v('phone'), when: TR.nowWhen, note: v('note'), name: prof.name || S.me.name || '' } });
+      store.set('phone', v('phone')); haptic('heavy'); toast('✅ Приняли — перезвоним в течение 5 минут'); TR.view = null; trRender() } catch (e) { toast(e.message) }
+  };
+}
 function trReqForm() {
   const q = TR.q, prof = S.me.profile || {};
   const date = /^\d{4}/.test(q.day) ? q.day : trDate(new Date(Date.now() + (q.day === 'today' ? 0 : 864e5)));
@@ -1803,6 +1845,7 @@ function trShell(inner) {
   const sub = drv ? 'Я водитель · ищу пассажиров' : 'Я пассажир · ищу машину';
   $('#o-tr').dataset.dir = trTheme();
   return `<div class="tr-hero"><div class="tr-flag"></div><button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>Трансферы</b><span>${trDirName()} · ${sub}</span>${st.public ? '' : '<em>Тест · видят только админы</em>'}</div>${inner}
+    ${!drv && ['feed', 'mine'].includes(TR.tab) && !inner.includes('id="tr-back"') ? `<button class="tr-bolt" data-trnow aria-label="Уехать сейчас">${IC_BOLT}</button>` : ''}
     <nav class="tr-nav">${tabs.map(([k, ic, l]) => `<button data-trtab="${k}" class="${TR.tab === k ? 'on' : ''}"><i>${ic}</i>${l}${badge[k] ? `<span class="n">${badge[k]}</span>` : ''}</button>`).join('')}</nav>`;
 }
 function trRoleScreen() {
@@ -1831,7 +1874,7 @@ function trRender() {
       ${q.driver ? `<div class="chips" style="margin-bottom:10px"><button class="chip on" data-trnodrv>Только <x-t>${esc(q.driverName || 'этот водитель')}</x-t> ✕</button></div>` : ''}
       ${q.from && q.to ? `<button class="btn ${subbed ? '' : 'y'} sm" data-trsub style="width:100%;margin-bottom:10px">${subbed ? '🔔 Подписка включена — пришлём новые машины' : `🔔 Сообщать о новых машинах <x-t>${esc(q.from)}</x-t> → <x-t>${esc(q.to)}</x-t>`}</button>` : ''}
       ${TR.role !== 'driver' ? '<button class="tr-ask" id="tr-ask">🙋 Не нашли? «Ищу машину» — водители предложат сами</button>' : ''}
-      <div id="tr-list">${trFeedList()}</div>`;
+      <div id="tr-list">${trFeedList()}</div>${TR.role !== 'driver' ? trNowCard() : ''}`;
   } else if (TR.tab === 'reqs') {
     const d = st.driver;
     h = d ? `<div class="lbl"><span>🙋 Пассажиры ищут машину</span></div>
@@ -1860,7 +1903,7 @@ function trRender() {
         <div class="acts"><button class="btn" id="tr-edit">✏️ Изменить профиль и машину</button></div></div>` : `<div class="tr-box"><b style="font-size:17px">Станьте водителем трансферов</b><p class="tr-sub">Едете в Одессу или в Кишинёв не полным? Добавьте машину — пассажиры забронируют свободные места. Пока бесплатно.</p><button class="btn y big" id="tr-edit" style="width:100%">Заполнить профиль водителя</button></div>`;
     else h += `<div class="tr-box"><b style="font-size:17px"><x-t>${esc(pf.name || S.me.name || 'Пассажир')}</x-t></b>
         <div class="tr-sub">${pf.phone ? '📞 <x-t>' + esc(pf.phone) + '</x-t>' : 'Телефон не указан'} · бронирований: ${(st.my_bookings || []).length}</div>
-        <div class="tr-sub">Телефон уходит водителю только после брони или когда вы примете его предложение.</div></div>
+        <div class="tr-sub">Телефон уходит водителю только после брони или когда вы примете его предложение.</div></div>${trNowCard()}
       ${d ? '<div class="tr-sub" style="padding:0 2px 10px">У вас есть профиль водителя — он во вкладке «🚐 Я водитель» выше.</div>' : ''}`;
     h += trSettings();
   } else if (TR.tab === 'mine') {
@@ -2011,6 +2054,8 @@ $('#o-tr').onclick = async e => {
   const g = (sel) => e.target.closest(sel), act = async (path, body, msg) => { try { await api(path, { method: 'POST', body }); haptic('heavy'); if (msg) toast(msg); trLoad() } catch (er) { toast(er.message) } };
   let x;
   if ((x = g('[data-trrole]'))) trSetRole(x.dataset.trrole);
+  else if ((x = g('[data-trnow]'))) trNowForm();
+  else if ((x = g('[data-trnw]'))) { haptic(); TR.nowWhen = x.dataset.trnw; $$('[data-trnw]').forEach(b => b.classList.toggle('on', b === x)); const w = $('#trn-wa'); if (w) $('#o-tr').dispatchEvent(new Event('input')) }
   else if ((x = g('[data-trtab]'))) { haptic(); TR.tab = x.dataset.trtab; TR.view = null; trRender(); $('#o-tr').scrollTop = 0 }
   else if ((x = g('[data-trday]'))) { haptic(); TR.q.day = x.dataset.trday; trRender() }
   else if (g('#trs-swap')) { haptic(); const q = TR.q; [q.from, q.to] = [$('#trs-to').value, $('#trs-from').value]; trRender() }
