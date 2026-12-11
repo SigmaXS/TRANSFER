@@ -177,9 +177,23 @@ a{color:inherit;text-decoration:none}
 .chatbar button{width:44px;height:44px;border-radius:12px;background:var(--acc);color:var(--onacc);font-size:18px;font-weight:800;flex:none}
 .adm{border-color:var(--accdim)}
 /* трансферы: жёлто-голубой, ярче основной ленты */
-.tr-hero{position:relative;border-radius:20px;padding:16px 16px 14px;margin-bottom:12px;background:linear-gradient(135deg,#0057B7 0%,#1E78FF 60%,#3FA2FF 100%);color:#fff;display:flex;flex-direction:column;gap:3px;overflow:hidden}
+.tr-hero{position:relative;border-radius:20px;padding:14px 76px 14px 16px;margin-bottom:12px;background:linear-gradient(120deg,#003F8A 0%,#0057B7 45%,#1E78FF 100%);color:#fff;display:flex;flex-direction:column;gap:3px;overflow:hidden;border-bottom:4px solid #FFD500}
 .tr-hero b{font-size:24px;font-weight:900;letter-spacing:.2px}.tr-hero span{font-size:13px;opacity:.92}.tr-hero em{font-style:normal;font-size:11px;font-weight:700;background:#FFD500;color:#0B2A55;border-radius:8px;padding:3px 8px;align-self:flex-start;margin-top:6px}
-.tr-flag{position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:#FFD500;opacity:.9;box-shadow:0 0 0 18px rgba(255,213,0,.25)}
+.tr-flag{position:absolute;right:16px;top:50%;width:44px;height:44px;margin-top:-24px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#FFF6B0,#FFD500 60%,#F2B700);box-shadow:0 0 0 7px rgba(255,213,0,.22),0 0 0 15px rgba(255,213,0,.1)}
+.tr-hero b{font-size:22px!important}
+/* нижнее меню раздела */
+.tr-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0B1730;border-top:1px solid #1E3A66;padding:8px 6px calc(10px + env(safe-area-inset-bottom,0px));z-index:25}
+.tr-nav button{flex:1;text-align:center;font-size:11px;color:#8FA6C8}
+.tr-nav button i{display:block;font-style:normal;font-size:19px;margin:0 auto 3px;width:52px;padding:4px 0;border-radius:14px}
+.tr-nav .on{color:#FFD500;font-weight:700}.tr-nav .on i{background:#1E78FF}
+.tr-nav .n{display:inline-block;min-width:16px;padding:0 4px;margin-left:2px;border-radius:8px;background:#FFD500;color:#0B2A55;font-size:10px;font-weight:800}
+/* выбор роли при первом входе */
+.tr-role{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+.tr-role button{display:flex;align-items:center;gap:14px;text-align:left;padding:18px 16px;border-radius:20px;border:2px solid #2A5BA8;background:linear-gradient(180deg,#13294A,#102038);color:var(--tx)}
+.tr-role button i{font-style:normal;font-size:34px;width:56px;height:56px;display:grid;place-items:center;border-radius:16px;background:#1E78FF;flex:none}
+.tr-role button.y i{background:#FFD500}
+.tr-role b{display:block;font-size:19px;font-weight:900;text-shadow:0 -1px 0 rgba(255,255,255,.35),0 2px 2px rgba(0,0,0,.65)}.tr-role span{font-size:13px;color:var(--tx2)}
+.tr-me{display:flex;gap:8px}.tr-me button{flex:1;padding:10px;border-radius:14px;border:1px solid #2A5BA8;background:#102038;color:var(--tx2);font-size:13px}.tr-me .on{background:#1E78FF;border-color:#1E78FF;color:#fff;font-weight:700}
 .tr-seg .on{background:#1E78FF;color:#fff}
 .tr-routes{margin-bottom:10px}.tr-routes .chip.on{background:#FFD500;color:#0B2A55;border-color:#FFD500}
 .tr-card,.tr-box{display:flex;flex-direction:column;gap:8px;width:100%;text-align:left;background:linear-gradient(180deg,#13294A,#102038);border:1px solid #2A5BA8;border-radius:18px;padding:14px;margin-bottom:10px;color:var(--tx)}
@@ -1540,13 +1554,31 @@ async function openTr(tab) {
 }
 async function trLoad() {
   try { TR.st = await api('tr/state') } catch (e) { $('#o-tr').innerHTML = `<div class="empty"><b>Раздел пока в тесте</b>${esc(e.message)}</div>`; return }
+  TR.role = TR.role || store.get('tr_role', TR.st.driver ? 'driver' : null);
+  if (!TR.role) return trRoleScreen();
   trRender();
 }
 function trShell(inner) {
-  const tabs = [['feed', 'Поездки'], ['driver', 'Я водитель'], ['mine', 'Мои брони']];
-  if (TR.st.admin) tabs.push(['admin', 'Админ']);
-  return `<div class="tr-hero"><div class="tr-flag"></div><b>Трансферы с местами</b><span>Украина ↔ Молдова · места в машинах, которые всё равно едут</span>${TR.st.public ? '' : '<em>Тест · видят только админы</em>'}</div>
-    <div class="seg tr-seg">${tabs.map(([k, l]) => `<button data-trtab="${k}" class="${TR.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>${inner}`;
+  const st = TR.st, drv = TR.role === 'driver';
+  const pend = (st.my_trips || []).reduce((n, t) => n + t.bookings.filter(b => b.status === 'pending').length, 0);
+  const tabs = [['feed', '🔎', 'Поездки'], ['mine', '🎫', 'Мои брони'], ['driver', drv ? '🚐' : '👤', drv ? 'Мои поездки' : 'Профиль']];
+  if (drv) tabs.splice(0, 3, tabs[2], tabs[0], tabs[1]);
+  if (st.admin) tabs.push(['admin', '🛠', 'Админ']);
+  const sub = drv ? 'Я водитель · ищу пассажиров' : 'Я пассажир · ищу машину';
+  return `<div class="tr-hero"><div class="tr-flag"></div><b>Трансферы</b><span>Украина ↔ Молдова · ${sub}</span>${st.public ? '' : '<em>Тест · видят только админы</em>'}</div>${inner}
+    <nav class="tr-nav">${tabs.map(([k, ic, l]) => `<button data-trtab="${k}" class="${TR.tab === k ? 'on' : ''}"><i>${ic}</i>${l}${k === 'driver' && pend ? `<span class="n">${pend}</span>` : ''}</button>`).join('')}</nav>`;
+}
+function trRoleScreen() {
+  $('#o-tr').innerHTML = `<div class="tr-hero"><div class="tr-flag"></div><b>Трансферы</b><span>Украина ↔ Молдова · свободные места в машинах</span></div>
+    <div class="tr-box" style="background:none;border:0;padding:4px 2px"><b style="font-size:20px">Кто вы?</b><span class="tr-sub">Выберите — потом можно поменять в профиле.</span></div>
+    <div class="tr-role"><button data-trrole="passenger"><i>🧳</i><div><b>Я пассажир</b><span>Ищу машину — бронирую место у водителя</span></div></button>
+      <button data-trrole="driver" class="y"><i>🚐</i><div><b>Я водитель</b><span>Ищу пассажиров — публикую поездку и свободные места</span></div></button></div>`;
+}
+function trSetRole(r) {
+  TR.role = r; store.set('tr_role', r); haptic('heavy');
+  TR.tab = r === 'driver' ? 'driver' : 'feed';
+  trRender();
+  if (r === 'driver' && !TR.st.driver) trDriverForm();
 }
 function trRender() {
   clearInterval(TR.mapTimer);
@@ -1564,7 +1596,8 @@ function trRender() {
         : `<div class="empty"><b>Пока нет поездок</b>Водитель добавляет поездку во вкладке «Я водитель».</div>`}`;
   } else if (TR.tab === 'driver') {
     const d = st.driver;
-    h = d ? `<div class="tr-box"><div class="tr-row"><b style="font-size:17px">${esc(d.name)} ${d.verified ? '<i class="tr-ok">✓ проверен</i>' : '<i class="tr-wait">ждёт проверки</i>'}</b><b>${trStars(d)}</b></div>
+    h = `<div class="tr-me"><button data-trrole="passenger" class="${TR.role !== 'driver' ? 'on' : ''}">🧳 Я пассажир</button><button data-trrole="driver" class="${TR.role === 'driver' ? 'on' : ''}">🚐 Я водитель</button></div><div style="height:10px"></div>`;
+    h += d ? `<div class="tr-box"><div class="tr-row"><b style="font-size:17px">${esc(d.name)} ${d.verified ? '<i class="tr-ok">✓ проверен</i>' : '<i class="tr-wait">ждёт проверки</i>'}</b><b>${trStars(d)}</b></div>
         <div class="tr-sub">${esc(d.car)}${d.plate ? ' · ' + esc(d.plate) : ''} · ${d.trips || 0} поездок · ${d.reviews || 0} отзывов</div>
         <div class="tr-photos">${Array.from({ length: d.photos }, (_, i) => `<div class="tr-ph"><img src="${trPhoto(st.me_id || S.me.id, i)}?v=${d.photos}" alt=""><button data-trphdel="${i}" aria-label="Удалить фото">✕</button></div>`).join('')}
           ${d.photos < 5 ? `<label class="tr-ph tr-add">＋ фото<input type="file" accept="image/*" id="tr-file" hidden></label>` : ''}</div>
@@ -1707,7 +1740,8 @@ function trReview(bid) {
 $('#o-tr').onclick = async e => {
   const g = (sel) => e.target.closest(sel), act = async (path, body, msg) => { try { await api(path, { method: 'POST', body }); haptic('heavy'); if (msg) toast(msg); trLoad() } catch (er) { toast(er.message) } };
   let x;
-  if ((x = g('[data-trtab]'))) { haptic(); TR.tab = x.dataset.trtab; trRender() }
+  if ((x = g('[data-trrole]'))) trSetRole(x.dataset.trrole);
+  else if ((x = g('[data-trtab]'))) { haptic(); TR.tab = x.dataset.trtab; TR.view = null; trRender(); $('#o-tr').scrollTop = 0 }
   else if ((x = g('[data-trroute]'))) { haptic(); TR.route = x.dataset.trroute; trRender() }
   else if ((x = g('[data-trtrip]'))) { haptic(); trTrip(+x.dataset.trtrip) }
   else if (g('#tr-back')) { haptic(); trRender() }
