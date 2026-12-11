@@ -26,6 +26,7 @@ from .timeparse import TZ
 log = logging.getLogger("rides.transfers")
 
 PUBLIC = os.environ.get("TRANSFERS_PUBLIC", "0") == "1"
+SUPPORT: dict = {}
 HOTLINE = os.environ.get("TR_HOTLINE", "").strip()   # «⚡ Уехать сейчас»: номер диспетчера (Railway → Variables)
 ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_CHAT_ID", "1657186014").replace(" ", "").split(",") if x}
 MAX_PHOTOS = 5
@@ -66,6 +67,9 @@ CREATE TABLE IF NOT EXISTS tr_subs (
 CREATE TABLE IF NOT EXISTS tr_offers (
     id SERIAL PRIMARY KEY, request_id INT, driver_id BIGINT, price INT, at TEXT, note TEXT, status TEXT DEFAULT 'pending',
     created_at DOUBLE PRECISION, decided_at DOUBLE PRECISION, UNIQUE (request_id, driver_id));
+ALTER TABLE tr_reviews ADD COLUMN IF NOT EXISTS name TEXT;      -- имя автора (для отзывов, добавленных админом)
+CREATE TABLE IF NOT EXISTS tr_searches (
+    id SERIAL PRIMARY KEY, user_id BIGINT, frm TEXT, dst TEXT, day TEXT, kind TEXT, found INT, at DOUBLE PRECISION);
 CREATE TABLE IF NOT EXISTS tr_urgent (
     id SERIAL PRIMARY KEY, user_id BIGINT, name TEXT, phone TEXT, username TEXT, frm TEXT, dst TEXT, seats INT, at TEXT,
     note TEXT, created_at DOUBLE PRECISION);
@@ -432,6 +436,50 @@ async def moved_location(msg: Message, rides_db):
     await _save_loc(msg, rides_db)
 
 
+DEL_RE = r"(?i)^\s*(/delete_me|удалить мои данные|видалити мої дані|șterge datele mele)\s*$"
+
+
+@router.message(F.text.regexp(DEL_RE))
+async def delete_ask(msg: Message):
+    await msg.answer("🗑 Удалить все ваши данные из «Попутчиков»?\n\nУдалим профиль, объявления, поездки, брони, заявки, "
+                     "подписки и отзывы, которые вы оставили. Это нельзя отменить.",
+                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[B(text="🗑 Да, удалить всё", callback_data="tr:delme"),
+                                                                         B(text="Отмена", callback_data="tr:delno")]]))
+
+
+@router.callback_query(F.data.in_({"tr:delme", "tr:delno"}))
+async def delete_do(cb: CallbackQuery, rides_db):
+    if cb.data == "tr:delno":
+        await cb.message.edit_text("Хорошо, ничего не удаляем.")
+        return await cb.answer()
+    uid = cb.from_user.id
+    pool = rides_db.pool
+    async with pool.acquire() as c:
+        async with c.transaction():
+            for q in ("DELETE FROM tr_reviews WHERE from_id=$1", "DELETE FROM tr_offers WHERE driver_id=$1",
+                      "UPDATE tr_requests SET active=FALSE, pname='', pphone='', username=NULL, note='' WHERE passenger_id=$1",
+                      "UPDATE tr_bookings SET pname='', pphone='', username=NULL, msg='', status=CASE WHEN status IN "
+                      "('pending','accepted') THEN 'cancelled' ELSE status END WHERE passenger_id=$1",
+                      "UPDATE tr_trips SET active=FALSE WHERE driver_id=$1", "DELETE FROM tr_drivers WHERE user_id=$1",
+                      "DELETE FROM tr_subs WHERE user_id=$1", "DELETE FROM tr_loc WHERE user_id=$1",
+                      "DELETE FROM tr_urgent WHERE user_id=$1", "DELETE FROM tr_searches WHERE user_id=$1",
+                      "DELETE FROM tr_users WHERE user_id=$1", "DELETE FROM ride_autopost WHERE user_id=$1",
+                      "DELETE FROM ride_events WHERE user_id=$1", "DELETE FROM ride_posts WHERE author_id=$1",
+                      "DELETE FROM ride_users WHERE user_id=$1"):
+                try:
+                    async with c.transaction():
+                        await c.execute(q, uid)
+                except Exception as e:  # noqa: BLE001 — таблицы может не быть
+                    log.warning("delete_me %s: %s", q[:40], e)
+    await cb.message.edit_text("✅ Ваши данные удалены. Если захотите вернуться — просто нажмите /start.")
+    for a in ADMIN_IDS:
+        try:
+            await BOT.send_message(a, f"🗑 Пользователь {uid} удалил свои данные (команда «удалить мои данные»).")
+        except Exception:  # noqa: BLE001
+            pass
+    await cb.answer()
+
+
 async def remind_pending(rides_db) -> None:
     """Заявка без ответа: через 10 мин — второе сообщение водителю, через 30 мин — админу кнопки «позвонить / Viber /
     WhatsApp» водителю, пассажиру — что мы его ищем. Круглые сутки: перевозки едут и ночью."""
@@ -514,6 +562,20 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             raise web.HTTPForbidden(text='{"error":"Раздел пока в тесте"}', content_type="application/json")
         return user
 
+    async def support_tg():
+        """@имя админа в Telegram — «⚡ Уехать сейчас» пишет ему, пока нет отдельного номера."""
+        if "tg" not in SUPPORT:
+            SUPPORT["tg"] = None
+            for a in sorted(ADMIN_IDS):
+                try:
+                    ch = await BOT.get_chat(a)
+                    if ch.username:
+                        SUPPORT["tg"] = ch.username
+                        break
+                except Exception:  # noqa: BLE001
+                    pass
+        return SUPPORT["tg"]
+
     def card(d: dict) -> dict:
         return {"id": d["user_id"], "name": d.get("name"), "car": d.get("car"), "verified": d.get("verified"),
                 "photos": len(d.get("photos") or []), "amenities": d.get("amenities") or [],
@@ -563,7 +625,7 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         mine = [await booking_out(dict(b), uid) for b in await tr.pool.fetch(
             "SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.price, t.pickup FROM tr_bookings b JOIN tr_trips t "
             "ON t.id=b.trip_id WHERE b.passenger_id=$1 AND t.at > $2 ORDER BY t.at DESC LIMIT 30", uid, now - 7 * 86400)]
-        out = {"public": PUBLIC, "admin": uid in ADMIN_IDS, "hotline": HOTLINE, "amenities": AMENITIES, "feed": feed, "my_trips": my_trips,
+        out = {"public": PUBLIC, "admin": uid in ADMIN_IDS, "hotline": HOTLINE, "support_tg": await support_tg(), "amenities": AMENITIES, "feed": feed, "my_trips": my_trips,
                "my_bookings": mine, "driver": None}
         if me:
             out["driver"] = {k: me.get(k) for k in ("name", "phone", "car", "plate", "seats", "amenities", "routes",
@@ -621,6 +683,38 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
                 "unverified, (SELECT count(*) FROM tr_bookings WHERE created_at > $1) bookings, "
                 "(SELECT COALESCE(sum(b.seats*t.price),0) FROM tr_bookings b JOIN tr_trips t ON t.id=b.trip_id "
                 "WHERE b.status='accepted' AND b.created_at > $2) turnover", now - 7 * 86400, now - 30 * 86400))
+            t30 = now - 30 * 86400
+            out["report"] = {
+                "users": dict(await tr.pool.fetchrow(
+                    "SELECT count(*) total, count(*) FILTER (WHERE role='driver') drivers, "
+                    "count(*) FILTER (WHERE role='passenger') passengers, count(*) FILTER (WHERE created_at > $1) new7, "
+                    "count(*) FILTER (WHERE ref_by IS NOT NULL) invited FROM tr_users", now - 7 * 86400)),
+                "dirs": [dict(r) for r in await tr.pool.fetch(
+                    "SELECT d AS dir, count(*) n FROM tr_users, jsonb_array_elements_text(COALESCE(dirs,'[]'::jsonb)) d "
+                    "GROUP BY d ORDER BY n DESC")],
+                "langs": [dict(r) for r in await tr.pool.fetch(
+                    "SELECT COALESCE(lang,'ru') lang, count(*) n FROM tr_users GROUP BY 1 ORDER BY n DESC")],
+                "searched": [dict(r) for r in await tr.pool.fetch(
+                    "SELECT frm, dst, count(*) n, count(DISTINCT user_id) people, count(*) FILTER (WHERE found=0) empty "
+                    "FROM tr_searches WHERE at > $1 GROUP BY frm, dst ORDER BY n DESC LIMIT 15", t30)],
+                "missing": [dict(r) for r in await tr.pool.fetch(
+                    "SELECT frm, dst, count(*) n, count(DISTINCT user_id) people FROM tr_searches "
+                    "WHERE at > $1 AND found=0 AND frm<>'' AND dst<>'' GROUP BY frm, dst ORDER BY n DESC LIMIT 10", t30)],
+                "kinds": [dict(r) for r in await tr.pool.fetch(
+                    "SELECT COALESCE(NULLIF(kind,''),'all') kind, count(*) n FROM tr_searches WHERE at > $1 GROUP BY 1", t30)],
+                "funnel": dict(await tr.pool.fetchrow(
+                    "SELECT (SELECT count(DISTINCT user_id) FROM tr_searches WHERE at > $1) searchers, "
+                    "(SELECT count(*) FROM tr_requests WHERE created_at > $1) requests, "
+                    "(SELECT count(*) FROM tr_offers WHERE created_at > $1) offers, "
+                    "(SELECT count(*) FROM tr_offers WHERE created_at > $1 AND status='accepted') deals, "
+                    "(SELECT count(*) FROM tr_bookings WHERE created_at > $1) bookings, "
+                    "(SELECT count(*) FROM tr_bookings WHERE created_at > $1 AND status='accepted') confirmed, "
+                    "(SELECT count(*) FROM tr_urgent WHERE created_at > $1) urgent, "
+                    "(SELECT count(*) FROM tr_trips WHERE created_at > $1) trips", t30)),
+                "urgent": [{"route": f"{r['frm']} → {r['dst']}", "name": r["name"], "phone": r["phone"],
+                            "tg": r["username"], "at": r["at"], "seats": r["seats"], "ago": int((now - r["created_at"]) // 60)}
+                           for r in await tr.pool.fetch("SELECT * FROM tr_urgent ORDER BY created_at DESC LIMIT 10")],
+            }
             out["unverified"] = [{"id": r["user_id"], "name": r["name"], "car": r["car"], "phone": r["phone"],
                                   "photos": len(_j(r["photos"], []))} for r in await tr.pool.fetch(
                 "SELECT * FROM tr_drivers WHERE NOT verified ORDER BY created_at DESC LIMIT 20")]
@@ -693,12 +787,58 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         d = await tr.driver(uid)
         if not d:
             raise web.HTTPNotFound()
-        reviews = [{"stars": r["stars"], "text": r["text"], "tags": _j(r["tags"], []), "name": r["pname"],
-                    "at": r["at"]} for r in await tr.pool.fetch(
-            "SELECT r.*, b.pname FROM tr_reviews r JOIN tr_bookings b ON b.id=r.booking_id WHERE r.to_id=$1 "
-            "AND r.role='driver' ORDER BY r.at DESC LIMIT 30", uid)]
+        admin = (await user_ok(request))["id"] in ADMIN_IDS
+        reviews = []
+        for r in await tr.pool.fetch(
+                "SELECT r.*, b.pname, b.username FROM tr_reviews r LEFT JOIN tr_bookings b ON b.id=r.booking_id "
+                "WHERE r.to_id=$1 AND r.role='driver' ORDER BY r.at DESC LIMIT 50", uid):
+            x = {"stars": r["stars"], "text": r["text"], "tags": _j(r["tags"], []), "name": r["name"] or r["pname"],
+                 "at": r["at"]}
+            if admin:
+                x.update(id=r["id"], from_id=r["from_id"], username=r["username"], added=r["booking_id"] is None)
+            reviews.append(x)
         return web.json_response({**card(d), "routes": d.get("routes"), "about": d.get("about"),
                                   "seats": d.get("seats"), "reviews_list": reviews})
+
+    async def admin_only(request) -> dict:
+        user = await user_ok(request)
+        if user["id"] not in ADMIN_IDS:
+            raise web.HTTPForbidden()
+        return user
+
+    async def review_admin(request):
+        """Админ: исправить отзыв или добавить (например, со слов пассажира по телефону)."""
+        user = await admin_only(request)
+        b = await body(request)
+        stars = max(1, min(5, int(b.get("stars") or 5)))
+        text = str(b.get("text") or "").strip()[:500]
+        name = str(b.get("name") or "").strip()[:40] or None
+        if b.get("id"):
+            await tr.pool.execute("UPDATE tr_reviews SET stars=$2, text=$3, name=COALESCE($4, name) WHERE id=$1",
+                                  int(b["id"]), stars, text, name)
+        else:
+            if not name:
+                return web.json_response({"error": "Укажите имя автора отзыва"}, status=400)
+            await tr.pool.execute("INSERT INTO tr_reviews (booking_id, from_id, to_id, role, stars, text, name, at) "
+                                  "VALUES (NULL,$1,$2,'driver',$3,$4,$5,$6)", user["id"], int(b.get("driver_id") or 0),
+                                  stars, text, name, time.time())
+        return web.json_response({"ok": True})
+
+    async def review_admin_del(request):
+        await admin_only(request)
+        await tr.pool.execute("DELETE FROM tr_reviews WHERE id=$1", int(request.match_info["id"]))
+        return web.json_response({"ok": True})
+
+    async def search_log(request):
+        """Что ищут: маршрут, день и сколько нашлось — для отчёта в админке."""
+        user = await user_ok(request)
+        b = await body(request)
+        frm, dst = str(b.get("from") or "").strip()[:40], str(b.get("to") or "").strip()[:40]
+        if frm or dst:
+            await tr.pool.execute("INSERT INTO tr_searches (user_id, frm, dst, day, kind, found, at) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+                                  user["id"], frm, dst, str(b.get("day") or "")[:10], str(b.get("kind") or "")[:8],
+                                  int(b.get("found") or 0), time.time())
+        return web.json_response({"ok": True})
 
     async def trip_add(request):
         user = await user_ok(request)
@@ -1035,6 +1175,9 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
     r.add_post("/app/api/tr/verify/{uid:\\d+}", verify)
     r.add_post("/app/api/tr/request", req_add)
     r.add_post("/app/api/tr/urgent", urgent)
+    r.add_post("/app/api/tr/search", search_log)
+    r.add_post("/app/api/tr/admin/review", review_admin)
+    r.add_route("DELETE", "/app/api/tr/admin/review/{id:\\d+}", review_admin_del)
     r.add_post("/app/api/tr/prefs", prefs)
     r.add_post("/app/api/tr/sub", sub_add)
     r.add_route("DELETE", "/app/api/tr/sub/{id:\\d+}", sub_del)
