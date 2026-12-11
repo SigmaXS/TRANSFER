@@ -267,7 +267,7 @@ a{color:inherit;text-decoration:none}
 
 <!-- ============ ПОИСК ============ -->
 <section class="view withfab on" id="v-search">
-  <div class="hdr"><div class="logo">🚕</div><div class="t"><b>Попутчики</b><span>Молдова · ПМР · UA · EU</span></div><button class="sq lang-btn" data-lang-btn aria-label="Язык">RU</button><button class="sq" id="hdr-admin" style="display:none" aria-label="Админ-панель">📊</button><button class="sq" data-tab="notify">🔔</button></div>
+  <div class="hdr"><div class="logo">🚕</div><div class="t"><b>Попутчики</b><span>Молдова · ПМР · UA · EU</span></div><button class="sq lang-btn" id="hdr-lang" data-lang-btn aria-label="Язык" style="display:none">RU</button><button class="sq" id="hdr-admin" style="display:none" aria-label="Админ-панель">📊</button><button class="sq" data-tab="notify">🔔</button></div>
   <div class="seg" id="seg-mode"><button data-mode="driver" class="on">🙋 Ищу машину<small>я пассажир</small></button><button data-mode="passenger">🚗 Ищу пассажиров<small>я водитель</small></button></div>
   <div class="route">
     <button class="rf" data-pick="from"><span class="dot" style="background:var(--ok)"></span><div><div class="l">Откуда</div><div class="v" id="s-from"></div></div></button>
@@ -499,7 +499,7 @@ function pickLang() {
 document.addEventListener('click', e => { if (e.target.closest('[data-lang-btn]')) { e.stopPropagation(); pickLang() } }, true);
 (() => {
   const tl = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code;
-  const l = store.get('lang', null) || ({ uk: 'uk', ro: 'ro' }[tl] || 'ru');
+  const l = store.get('lang', null) || 'ru'; void tl;   // TODO при открытии всем: || { uk: 'uk', ro: 'ro' }[tl]
   if (l !== 'ru') setLang(l, true); else langLabel();
 })();
 
@@ -1559,7 +1559,7 @@ function startTour() {
 $('#p-tour').onclick = () => { haptic(); startTour() };
 
 // ---------- старт ----------
-async function loadMe() { S.me = await api('me'); $('#hdr-admin').style.display = S.me.is_admin ? '' : 'none' }
+async function loadMe() { S.me = await api('me'); $('#hdr-admin').style.display = $('#hdr-lang').style.display = S.me.is_admin ? '' : 'none' }
 $('#hdr-admin').onclick = () => { haptic(); openAdmin() };
 // Бот может писать только тем, кто нажимал «Старт». Открыли кнопкой «Открыть» из списка чатов —
 // просим разрешение, иначе уведомления не дойдут.
@@ -2063,7 +2063,7 @@ $('#o-tr').onchange = async e => {
   }
   try {
     const [me, places] = await Promise.all([api('me'), api('places')]);
-    S.me = me; S.places = places; $('#hdr-admin').style.display = me.is_admin ? '' : 'none';
+    S.me = me; S.places = places; $('#hdr-admin').style.display = $('#hdr-lang').style.display = me.is_admin ? '' : 'none';
     if (!store.get('mode', null)) S.mode = me.role === 'driver' ? 'passenger' : 'driver';
   } catch (e) { $('#list').innerHTML = `<div class="empty"><b>Не удалось войти</b>${esc(e.message)}</div>`; return }
   loadRides();

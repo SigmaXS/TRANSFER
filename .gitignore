@@ -2,3 +2,9 @@ __pycache__/
 *.pyc
 *.session
 .env
+
+# Viber на ПК: локальные данные
+viber_pc/state.json
+viber_pc/viber_bot.log
+viber_pc/viber_bot.cfg
+viber_pc/avatars.json
