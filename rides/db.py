@@ -364,9 +364,11 @@ class RidesDB:
         await self.pool.execute("INSERT INTO ride_events (ts, user_id, type, data) VALUES ($1,$2,$3,$4::jsonb)",
                                 time.time(), user_id, type_, json.dumps(data or {}, ensure_ascii=False))
 
-    async def admin_stats(self, day_start: float) -> dict:
-        """Цифры для админ-панели. day_start — полночь сегодня по Кишинёву (unix)."""
+    async def admin_stats(self, day_start: float, since: float | None = None, days: int = 14) -> dict:
+        """Цифры для админ-панели. day_start — полночь сегодня по Кишинёву (unix);
+        since — начало выбранного периода (сегодня / 7 / 30 дней), days — сколько дней в таблице «по дням»."""
         now = time.time()
+        since = day_start if since is None else since
         q = self.pool.fetchval
         users = {
             "total": await q("SELECT count(*) FROM ride_users"),
@@ -377,20 +379,20 @@ class RidesDB:
             "with_routes": await q("SELECT count(DISTINCT user_id) FROM ride_filters WHERE COALESCE(enabled, TRUE)"),
         }
         types = {r["type"]: r["n"] for r in await self.pool.fetch(
-            "SELECT type, count(*) AS n FROM ride_events WHERE ts >= $1 GROUP BY type", day_start)}
+            "SELECT type, count(*) AS n FROM ride_events WHERE ts >= $1 GROUP BY type", since)}
         notified = await q("SELECT COALESCE(sum((data->>'n')::int), 0) FROM ride_events WHERE type='notify' AND ts >= $1",
-                           day_start)
+                           since)
         routes = [dict(r) for r in await self.pool.fetch(
             """SELECT data->>'from' AS frm, data->>'to' AS dst, count(*) AS n, count(DISTINCT user_id) AS people,
                       round(avg((data->>'found')::int))::int AS found
                  FROM ride_events WHERE type='search' AND ts >= $1
                   AND (COALESCE(data->>'from','') <> '' OR COALESCE(data->>'to','') <> '')
-                GROUP BY 1, 2 ORDER BY n DESC LIMIT 12""", now - 7 * DAY)]
+                GROUP BY 1, 2 ORDER BY n DESC LIMIT 20""", since)]
         empty = [dict(r) for r in await self.pool.fetch(
             """SELECT data->>'from' AS frm, data->>'to' AS dst, count(*) AS n
                  FROM ride_events WHERE type='search' AND ts >= $1 AND (data->>'found')::int = 0
                   AND (COALESCE(data->>'from','') <> '' OR COALESCE(data->>'to','') <> '')
-                GROUP BY 1, 2 ORDER BY n DESC LIMIT 8""", now - 7 * DAY)]
+                GROUP BY 1, 2 ORDER BY n DESC LIMIT 12""", since)]
         daily = [dict(r) for r in await self.pool.fetch(
             """SELECT to_char((to_timestamp(ts) AT TIME ZONE 'Europe/Chisinau')::date, 'DD.MM') AS day,
                       count(DISTINCT user_id) AS users,
@@ -398,8 +400,8 @@ class RidesDB:
                       count(*) FILTER (WHERE type='publish') AS posts
                  FROM ride_events WHERE ts >= $1 AND user_id IS NOT NULL
                 GROUP BY (to_timestamp(ts) AT TIME ZONE 'Europe/Chisinau')::date
-                ORDER BY (to_timestamp(ts) AT TIME ZONE 'Europe/Chisinau')::date DESC LIMIT 14""",
-            now - 14 * DAY)]
+                ORDER BY (to_timestamp(ts) AT TIME ZONE 'Europe/Chisinau')::date DESC LIMIT $2""",
+            day_start - (days - 1) * DAY, days)]
         posts = {r["kind"]: r["n"] for r in await self.pool.fetch(
             "SELECT kind, count(*) AS n FROM ride_posts WHERE active AND expires_at > $1 GROUP BY kind", now)}
         recent = [dict(r) for r in await self.pool.fetch(
@@ -407,7 +409,9 @@ class RidesDB:
                 WHERE e.type NOT IN ('notify') ORDER BY e.id DESC LIMIT 25""")]
         for r in recent:
             r["data"] = json.loads(r["data"]) if isinstance(r["data"], str) else r["data"]
-        return {"users": users, "types": types, "notified": notified, "routes": routes, "empty": empty,
+        searchers = await q("SELECT count(DISTINCT user_id) FROM ride_events WHERE type='search' AND ts >= $1", since)
+        new_users = await q("SELECT count(*) FROM ride_users WHERE created_at >= $1", since)
+        return {"users": users, "types": types, "searchers": searchers, "new_users": new_users, "notified": notified, "routes": routes, "empty": empty,
                 "daily": daily, "live_posts": posts, "recent": recent}
 
     async def get_post(self, post_id: int) -> dict | None:

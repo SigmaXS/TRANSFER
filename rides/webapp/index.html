@@ -1187,10 +1187,11 @@ $('#p-reset').onclick = () => {
 const EV = { open: '📱 открыл Mini App', start: '▶️ /start в боте', search: '🔎 искал', publish: '📢 разместил', route_add: '🔔 сохранил маршрут',
              call: '📞 позвонил', viber: '💬 Viber', write: '✉️ написал', message: '💬 открыл сообщение', group: '💜 открыл группу Viber',
              join: '➕ вступить в группу', whatsapp: '🟢 WhatsApp', tgphone: '✈️ Telegram по номеру', copy: '📋 скопировал номер', detail: '👁 смотрел поездку', share_viber: '💜 отправил в Viber-группы', profile: '👤 сохранил профиль', share_tg: '✈️ отправил в Telegram' };
-async function openAdmin() {
-  $('#o-admin').innerHTML = '<div class="skel"></div><div class="skel"></div>';
-  openOver('o-admin');
-  let a; try { a = await api('admin') } catch (e) { $('#o-admin').innerHTML = `<div class="empty"><b>Не загрузилось</b>${esc(e.message)}</div>`; return }
+let adPeriod = 'day';
+const AD_P = { day: 'Сегодня', week: '7 дней', month: '30 дней' };
+async function openAdmin(keep) {
+  if (keep !== true) { $('#o-admin').innerHTML = '<div class="skel"></div><div class="skel"></div>'; openOver('o-admin') }
+  let a; try { a = await api('admin?period=' + adPeriod) } catch (e) { $('#o-admin').innerHTML = `<div class="empty"><b>Не загрузилось</b>${esc(e.message)}</div>`; return }
   const t = a.types || {}, u = a.users;
   const row = (ic, label, n) => `<div class="it"><div class="ic">${ic}</div><div class="t"><b>${label}</b></div><b style="font-size:16px">${n || 0}</b></div>`;
   const rt = r => `${r.frm || 'откуда угодно'} → ${r.dst || 'куда угодно'}`;
@@ -1199,6 +1200,7 @@ async function openAdmin() {
   const det = r => { const d = r.data || {}; if (r.type === 'search') return ` ${d.from || '…'} → ${d.to || '…'} (найдено ${d.found})`; if (r.type === 'publish' || r.type === 'route_add') return ` ${d.from} → ${d.to}`; if (r.type === 'detail') return ` ${d.route || ''}`; return '' };
   $('#o-admin').innerHTML = `
     <div class="hdr"><div class="logo">📊</div><div class="t"><b>Админ-панель</b><span>обновлено ${when(Date.now() / 1000)}</span></div><button class="sq" id="ad-polls">🗳</button><button class="sq" id="ad-src">📡</button><button class="sq" id="ad-ref">↻</button></div>
+    <div class="seg" id="ad-per" style="margin:0 0 12px">${Object.keys(AD_P).map(k => `<button data-p="${k}" class="${k === adPeriod ? 'on' : ''}">${AD_P[k]}</button>`).join('')}</div>
     <div class="tiles">
       <div class="tile live"><div class="n">${a.online}</div><div class="l">🟢 сейчас в Mini App</div></div>
       <div class="tile"><div class="n">${u.today}${u.new_today ? `<small>+${u.new_today} новых</small>` : ''}</div><div class="l">👥 заходили сегодня</div></div>
@@ -1206,10 +1208,12 @@ async function openAdmin() {
       <div class="tile"><div class="n">${u.month}</div><div class="l">🗓 за 30 дней</div></div>
       <div class="tile"><div class="n">${u.total}</div><div class="l">всего в боте</div></div>
       <div class="tile"><div class="n">${u.with_routes}</div><div class="l">🔔 с маршрутами уведомлений</div></div>
-      <div class="tile"><div class="n">${a.notified}</div><div class="l">уведомлений разослано сегодня</div></div>
+      <div class="tile"><div class="n">${a.notified}</div><div class="l">уведомлений разослано · ${AD_P[adPeriod].toLowerCase()}</div></div>
+      <div class="tile"><div class="n">${t.search || 0}<small>${a.searchers || 0} чел.</small></div><div class="l">🔎 поисков · ${AD_P[adPeriod].toLowerCase()}</div></div>
+      <div class="tile"><div class="n">${a.new_users || 0}</div><div class="l">🆕 новых в боте · ${AD_P[adPeriod].toLowerCase()}</div></div>
       <div class="tile"><div class="n">${(a.live_posts.driver || 0)}<small style="color:var(--cyan)">/ ${(a.live_posts.passenger || 0)}</small></div><div class="l">в ленте: машины / пассажиры</div></div>
     </div>
-    <div class="lbl"><span>Сегодня</span></div>
+    <div class="lbl"><span>${AD_P[adPeriod]}</span></div>
     <div class="grp">
       ${row('📱', 'Открыли Mini App', t.open)}${row('▶️', 'Нажали /start в боте', t.start)}${row('🔎', 'Поисков', t.search)}
       ${row('📢', 'Разместили объявлений', t.publish)}${row('🔔', 'Сохранили маршрутов', t.route_add)}${row('👁', 'Смотрели поездки', t.detail)}
@@ -1219,15 +1223,16 @@ async function openAdmin() {
     </div>
     <div class="lbl"><span>По дням</span><span style="text-transform:none;letter-spacing:0">люди · поиски · объявл.</span></div>
     <div class="grp">${a.daily.length ? a.daily.map(d => `<div class="drow"><b>${d.day}</b><div style="display:flex;align-items:center;gap:6px"><div class="bar" style="width:${Math.round(d.users / maxU * 100)}%"></div><b>${d.users}</b></div><span>${d.searches}</span><span>${d.posts}</span></div>`).join('') : '<div class="it"><div class="t"><span>Данные начнут копиться с сегодняшнего дня</span></div></div>'}</div>
-    <div class="lbl"><span>Что ищут (7 дней)</span></div>
+    <div class="lbl"><span>Что ищут · ${AD_P[adPeriod].toLowerCase()}</span></div>
     <div class="grp">${a.routes.length ? a.routes.map(r => `<div class="it"><div class="ic">🛣</div><div class="t"><b>${esc(rt(r))}</b><span>${r.people} чел. · в среднем найдено ${r.found ?? 0}</span></div><b>${r.n}</b></div>`).join('') : '<div class="it"><div class="t"><span>Пока нет поисков</span></div></div>'}</div>
-    <div class="lbl"><span>Ищут, но ничего нет</span></div>
+    <div class="lbl"><span>Ищут, но ничего нет · ${AD_P[adPeriod].toLowerCase()}</span></div>
     <div class="grp">${a.empty.length ? a.empty.map(r => `<div class="it"><div class="ic" style="background:var(--danbg)">🤷</div><div class="t"><b>${esc(rt(r))}</b></div><b>${r.n}</b></div>`).join('') : '<div class="it"><div class="t"><span>Пусто — всё находят</span></div></div>'}</div>
     <div class="lbl"><span>Зарегистрированные (${(a.registered || []).length})</span></div>
     <div class="grp">${(a.registered || []).length ? a.registered.map(r => `<div class="it"><div class="ic">${r.role === 'driver' ? '🚗' : '🙋'}</div><div class="t"><b>${esc(r.name || '—')} · ${esc(r.phone || '')}</b><span>${r.username ? '@' + esc(r.username) + ' · ' : ''}${[r.viber && 'Viber', r.whatsapp && 'WhatsApp', r.telegram && 'Telegram'].filter(Boolean).join(', ')}${r.car ? ' · 🚘 ' + esc(r.car) : ''} · заявок: ${r.posts}</span></div><span class="arr" style="font-size:12px">${new Date(r.at * 1000).toLocaleDateString('ru-RU')}</span></div>`).join('') : '<div class="it"><div class="t"><span>Пока никто не заполнил профиль</span></div></div>'}</div>
     <div class="lbl"><span>Последние действия</span></div>
     <div class="grp">${a.recent.map(r => `<div class="it"><div class="t"><b style="font-weight:500">${EV[r.type] || r.type}${esc(det(r))}</b><span>${when(r.ts)} · ${r.username ? '@' + esc(r.username) : 'без @имени'}</span></div></div>`).join('')}</div>`;
-  $('#ad-ref').onclick = () => { haptic(); S.overlays.pop(); openAdmin() };
+  $('#ad-ref').onclick = () => { haptic(); openAdmin(true) };
+  $('#ad-per').onclick = e => { const b = e.target.closest('[data-p]'); if (!b || b.dataset.p === adPeriod) return; haptic(); adPeriod = b.dataset.p; $$('#ad-per button').forEach(x => x.classList.toggle('on', x === b)); openAdmin(true) };
   $('#ad-src').onclick = () => { haptic(); openSources() };
   $('#ad-polls').onclick = () => { haptic(); openPolls() };
 }

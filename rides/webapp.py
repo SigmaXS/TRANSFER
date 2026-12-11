@@ -566,7 +566,11 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
             raise web.HTTPForbidden(text='{"error":"admin only"}', content_type="application/json")
         now = time.time()
         day_start = datetime.combine(datetime.now(TZ).date(), datetime.min.time(), TZ).timestamp()
-        stats = await db.admin_stats(day_start)
+        period = request.query.get("period", "day")
+        span = {"day": 1, "week": 7, "month": 30}.get(period, 1)
+        since = day_start - (span - 1) * 86400   # сегодня; 7 дней — с полуночи 6 дней назад; 30 — так же
+        stats = await db.admin_stats(day_start, since, max(14, span))
+        stats["period"] = period
         stats["online"] = sum(1 for t in ONLINE.values() if now - t < 180)
         stats["registered"] = [{"id": r["user_id"], "username": r["username"], "role": r["role"],
                                 "at": r["profile_at"] or r["created_at"], "posts": r["posts"], **(r["profile"] or {})}
