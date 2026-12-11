@@ -839,6 +839,10 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         return web.FileResponse(GO_PAGE, headers={"Cache-Control": "no-cache"})
 
     app.router.add_get("/app/go", go)
+    async def privacy(_request):                      # Privacy Policy для BotFather
+        return web.FileResponse(GO_PAGE.parent / "privacy.html")
+
+    app.router.add_get("/app/privacy", privacy)
     app.router.add_get("/app", page)
     app.router.add_get("/app/", page)
     app.router.add_get("/app/api/me", me)
