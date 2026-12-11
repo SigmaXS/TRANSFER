@@ -200,7 +200,7 @@ a{color:inherit;text-decoration:none}
 .tr-photos{display:flex;gap:8px;overflow-x:auto}.tr-ph{position:relative;width:96px;height:72px;border-radius:12px;overflow:hidden;flex:none;background:#1B3A66}
 .tr-ph img{width:100%;height:100%;object-fit:cover}.tr-ph button{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;background:#000a;color:#fff;font-size:12px}
 .tr-add{display:flex;align-items:center;justify-content:center;color:#FFD500;font-weight:700;border:1px dashed #FFD500;cursor:pointer}
-.tr-gallery{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:18px}.tr-gallery img{width:100%;height:200px;object-fit:cover;border-radius:18px;flex:none;scroll-snap-align:center}
+.tr-gallery{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:18px}.tr-gallery img{cursor:zoom-in;width:100%;height:200px;object-fit:cover;border-radius:18px;flex:none;scroll-snap-align:center}
 .tr-bk{display:flex;align-items:center;gap:8px;background:#0E1B30;border-radius:12px;padding:10px}.tr-bk .t{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.tr-bk .t span{font-size:12px;color:var(--tx2)}
 .btn.sm{flex:none;padding:8px 12px}
 .tr-st{font-style:normal;font-size:12px;font-weight:700;white-space:nowrap}.tr-st.ok{color:#4ADE80}.tr-st.pend{color:#FFD500}.tr-st.no{color:#F87171}
@@ -211,6 +211,12 @@ a{color:inherit;text-decoration:none}
 .tr-pin{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 8px #0008}.tr-pin.drv{background:#FFD500}.tr-pin.pas{background:#1E78FF}
 .car-art{width:64px;height:46px;flex:none;border-radius:10px;background:radial-gradient(120% 90% at 50% 20%,#2a5ba8 0%,#14305a 70%)}
 .car-art.big{width:100%;height:190px;border-radius:18px;padding:18px 26px;box-sizing:border-box}
+#tr-view{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column}
+#tr-view .vs{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}#tr-view .vs::-webkit-scrollbar{display:none}
+#tr-view .vs div{flex:none;width:100%;height:100%;scroll-snap-align:center;overflow:auto;display:flex;align-items:center;justify-content:center}
+#tr-view img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .2s}#tr-view img.z{transform:scale(2.2)}
+#tr-view .vt{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;color:#fff;font-weight:700;background:linear-gradient(#000a,#0000)}
+#tr-view .vt button{width:40px;height:40px;border-radius:50%;background:#fff3;color:#fff;font-size:18px}
 </style>
 </head>
 <body>
@@ -808,6 +814,7 @@ function openOver(id) {
   if (tg) tg.BackButton.show();
 }
 function back() {
+  if ($('#tr-view')) return $('#tr-view').remove();
   if ($('#sheet').classList.contains('on')) return closeSheet();
   S.overlays.pop();
   const top = S.overlays[S.overlays.length - 1];
@@ -1493,6 +1500,28 @@ function carArt(car, big) {
     <rect x="108" y="41" width="7" height="3" rx="1.5" fill="#ffe9a3"/><rect x="7" y="41" width="5" height="3" rx="1.5" fill="#ff5a4a"/>
     ${wheel(sh.w[0])}${wheel(sh.w[1])}</svg>`;
 }
+// просмотр фото машины на весь экран: листать пальцем, двойной тап — увеличить, ✕ или «назад» — закрыть
+function trView(srcs, start) {
+  const v = document.createElement('div'); v.id = 'tr-view';
+  v.innerHTML = `<div class="vs">${srcs.map(u => `<div><img src="${u}" alt=""></div>`).join('')}</div>
+    <div class="vt"><span id="tr-vn"></span><button aria-label="Закрыть">✕</button></div>`;
+  document.body.appendChild(v);
+  const strip = v.querySelector('.vs'), num = v.querySelector('#tr-vn');
+  const upd = () => { num.textContent = srcs.length > 1 ? `${Math.round(strip.scrollLeft / strip.clientWidth) + 1} / ${srcs.length}` : '' };
+  requestAnimationFrame(() => { strip.scrollLeft = start * strip.clientWidth; upd() });
+  strip.onscroll = upd;
+  const close = () => v.remove();   // «назад» Telegram закрывает его же через back()
+  v.querySelector('.vt button').onclick = close;
+  strip.ondblclick = e => { if (e.target.tagName === 'IMG') e.target.classList.toggle('z') };
+  haptic();
+}
+document.addEventListener('click', e => {
+  const im = e.target.closest('#o-tr .tr-gallery img, #o-tr .tr-ph img');
+  if (!im) return;
+  e.stopPropagation();
+  const box = im.closest('.tr-gallery, .tr-photos'), all = [...box.querySelectorAll('img')];
+  trView(all.map(x => x.src), all.indexOf(im));
+}, true);
 // ---------- 🚐 трансферы с местами (пока только админ) ----------
 const TR = { tab: 'feed', st: null, view: null, map: null, mapTimer: null };
 const TR_CITIES = ['Одесса', 'Кишинёв', 'Тирасполь', 'Бендеры', 'Измаил', 'Паланка', 'Яссы', 'Киев', 'Николаев', 'Рыбница', 'Бельцы', 'Комрат', 'Кагул', 'Белгород-Днестровский'];
