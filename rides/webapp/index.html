@@ -300,6 +300,9 @@ a{color:inherit;text-decoration:none}
 .tr-adm span{flex:1}.tr-adm a{color:#6FB1FF;text-decoration:underline}
 .tr-rep td,.tr-rep th{padding:5px 6px;text-align:left;font-size:13px;border-bottom:1px solid var(--line)}.tr-rep th{color:var(--mut);font-weight:600}
 .tr-rep{width:100%;border-collapse:collapse}
+.tr-grp{border-style:dashed}
+.tr-src{font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap}
+.tr-gtext{font-size:13px;color:var(--tx2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;margin:4px 0}
 </style>
 </head>
 <body>
@@ -1731,8 +1734,26 @@ function trCard(t) {
       <div class="tr-rate"><b>${trStars(t.driver)}</b><span>${t.driver.trips || 0} поездок</span></div></div>
     ${trTrust(t.driver)}<div class="tr-ams">${amChips(t.driver.amenities, TR.st.amenities)}</div></button>`;
 }
+// объявления из групп: частные водители — «🚗 Попутчик», перевозчики — только в «🚐 Бус / перевозчики»
+function trGroups(kind) {
+  const q = TR.q;
+  return (TR.st.groups || []).filter(p => p.kind === kind && trServes(p, q.from, q.to) && (!q.day || (p.at && trDayOk(p)))
+    && (q.from || q.to || trDirOk(p)) && (kind === 'passenger' ? !p.carrier : q.kind === 'bus' ? p.carrier : !p.carrier) && !q.driver)
+    .sort((a, b) => (a.at || 9e12) - (b.at || 9e12)).slice(0, 40);
+}
+function trGroupCard(p) {
+  const n = p.kind === 'driver' ? (p.seats ? `свободно ${p.seats}` : '') : (p.people ? `${p.people} чел.` : '');
+  return `<div class="tr-box tr-grp"><div class="tr-row"><b class="tr-route"><x-t>${esc(p.from)}</x-t> → <x-t>${esc(p.to)}</x-t></b><span class="tr-src">${p.carrier ? '🚐 перевозчик' : '📣 из группы'}</span></div>
+    <div class="tr-row tr-sub"><span><x-t>${esc(p.when || 'время не указано')}</x-t></span><span>${n}</span></div>
+    <div class="tr-gtext"><x-t>${esc(p.text)}</x-t></div>
+    <div class="tr-sub" style="font-size:12px"><x-t>${esc(p.name || '')}</x-t>${p.chat ? ' · <x-t>' + esc(p.chat) + '</x-t>' : ''}</div>
+    ${trReach(p.phone, p.tg)}${p.link ? `<button class="btn sm" data-act="url" data-url="${esc(p.link)}" style="align-self:flex-start">💬 Открыть в группе</button>` : ''}</div>`;
+}
 function trFeedList() {
   const q = TR.q, list = TR.st.feed.filter(t => trServes(t, q.from, q.to) && trDayOk(t) && (!q.kind || trVt(t) === q.kind) && (q.from || q.to || q.driver || trDirOk(t)) && (!q.driver || t.driver.id === q.driver));
+  const gr = trGroups('driver');
+  const grh = gr.length ? `<div class="lbl"><span>${q.kind === 'bus' ? '🚐 Перевозчики из групп' : '📣 Из групп Telegram и Viber'}</span></div>${gr.map(trGroupCard).join('')}` : '';
+  if (list.length || gr.length) return list.map(trCard).join('') + grh;
   return list.length ? list.map(trCard).join('')
     : `<div class="empty"><b>${q.from || q.to || q.day ? 'По этому маршруту машин пока нет' : 'Пока нет поездок'}</b>Оставьте запрос «Ищу машину» — водители, которые едут так, предложат место и цену.</div>`;
 }
@@ -1927,12 +1948,12 @@ function trRender() {
       ${TR.role !== 'driver' ? '<button class="tr-ask" id="tr-ask">🙋 Не нашли? «Ищу машину» — водители предложат сами</button>' : ''}
       <div id="tr-list">${trFeedList()}</div>${TR.role !== 'driver' ? trNowCard() : ''}`;
   } else if (TR.tab === 'reqs') {
-    const d = st.driver;
+    const d = st.driver, gp = trGroups('passenger');
     h = d ? `<div class="lbl"><span>🙋 Пассажиры ищут машину</span></div>
       ${(st.requests || []).filter(r => (!r.mine || !st.public) && (r.match || trDirOk(r))).sort((a, b) => b.match - a.match).map(r => `<div class="tr-box ${r.match ? 'tr-hl' : ''}"><div class="tr-row"><b><x-t>${esc(r.from)}</x-t> → <x-t>${esc(r.to)}</x-t></b><span class="tr-sub"><x-t>${esc(r.when)}</x-t></span></div>
         <div class="tr-sub"><x-t>${esc(r.name || 'Пассажир')}</x-t> · мест: ${r.seats}${r.note ? ' · «' + esc(r.note) + '»' : ''}${r.match ? ' · <i class="tr-wait">по вашему маршруту</i>' : ''}</div>
         ${r.offer ? `<div class="tr-sub">Вы предложили ${r.offer.price} лей · ${r.offer.status === 'accepted' ? '<i class="tr-ok">принято — телефон в боте</i>' : r.offer.status === 'declined' ? 'отказ' : 'ждёт ответа'}</div>` : `<button class="btn y sm" data-troffer="${r.id}" style="align-self:flex-start">💬 Предложить место</button>`}</div>`).join('')
-        || '<div class="tr-sub" style="padding:0 2px 12px">Сейчас никто не ищет — пришлём в бот, как только появится запрос по вашему маршруту.</div>'}` : `<div class="tr-box"><b style="font-size:17px">Станьте водителем трансферов</b><p class="tr-sub">Едете в Одессу или в Кишинёв не полным? Добавьте машину — пассажиры забронируют свободные места. Пока бесплатно.</p><button class="btn y big" id="tr-edit" style="width:100%">Заполнить профиль водителя</button></div>`;
+        || '<div class="tr-sub" style="padding:0 2px 12px">Сейчас никто не ищет — пришлём в бот, как только появится запрос по вашему маршруту.</div>'}` + (gp.length ? `<div class="lbl"><span>📣 Ищут машину в группах</span></div>${gp.map(trGroupCard).join('')}` : '') : `<div class="tr-box"><b style="font-size:17px">Станьте водителем трансферов</b><p class="tr-sub">Едете в Одессу или в Кишинёв не полным? Добавьте машину — пассажиры забронируют свободные места. Пока бесплатно.</p><button class="btn y big" id="tr-edit" style="width:100%">Заполнить профиль водителя</button></div>`;
   } else if (TR.tab === 'driver') {
     const d = st.driver;
     h = d ? `<button class="btn y big" id="tr-newtrip" style="width:100%;margin-bottom:12px">＋ Новая поездка</button>

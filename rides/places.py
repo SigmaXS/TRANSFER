@@ -126,14 +126,14 @@ PLACES: dict[str, tuple[str, list[str]]] = {
     "Болград": (UA, ['болград', 'bolhrad']),
     # --- Украина ---
     "Одесса": (UA, ["одес", "odes"]),
-    "Киев": (UA, ["=киев", "=киева", "=киеве", "=киеву", "kiev", "kyiv", "kiev"]),
-    "Николаев": (UA, ["николаев", "mykolaiv", "nikolaev"]),
+    "Киев": (UA, ["=киев", "=киева", "=киеве", "=киеву", "=киив", "=киеви", "=киевом", "kiev", "kyiv", "kiev"]),
+    "Николаев": (UA, ["николаев", "миколаив", "миколаев", "mykolaiv", "nikolaev"]),
     "Измаил": (UA, ["измаил", "izmail", "ismail"]),
-    "Белгород-Днестровский": (UA, ["белгород-днестр", "белгород днестр", "bilhorod"]),
+    "Белгород-Днестровский": (UA, ["белгород-днестр", "белгород днестр", "билгород", "bilhorod"]),
     "Винница": (UA, ["винниц", "vinnit"]),
-    "Черновцы": (UA, ["черновц", "cernaut", "chernivt"]),
-    "Львов": (UA, ["львов", "lviv"]),
-    "Украина": (UA, ["украин", "ucrain", "ukrain"]),
+    "Черновцы": (UA, ["черновц", "чернивц", "cernaut", "chernivt"]),
+    "Львов": (UA, ["львов", "=львив", "=львова", "=львови", "lviv"]),
+    "Украина": (UA, ["украин", "украи", "ucrain", "ukrain"]),
     # --- Европа ---
     "Яссы": (EU, ["ясс", "iasi"]),
     "Бухарест": (EU, ["бухарест", "bucurest", "buharest", "bucharest"]),
@@ -197,11 +197,14 @@ def in_region(region_place: str, place: str | None) -> bool:
         return place in GAGAUZIA
     return place not in REGION_PLACES and region_of(place) == REGION_PLACES.get(region_place)
 
+_UK = str.maketrans({"і": "и", "ї": "и", "є": "е", "ґ": "г", "'": "", "’": "", "ʼ": ""})
+
+
 def normalize(text: str) -> str:
     """Нижний регистр + убрать диакритику (ё→е, й→и, ă→a, ș→s, ț→t)."""
     text = unicodedata.normalize("NFKD", text.lower())
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    return text
+    return text.translate(_UK)   # украинский: і/ї → и, є → е, ґ → г, апостроф убираем («Київ» → «киив»)
 
 
 def _build_patterns():

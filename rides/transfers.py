@@ -20,6 +20,7 @@ from aiogram.types import (BufferedInputFile, CallbackQuery, InlineKeyboardButto
                            WebAppInfo)
 from aiohttp import web
 
+from .carrier import is_carrier
 from .posts import WEBAPP_URL
 from .timeparse import TZ
 
@@ -665,6 +666,20 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         bot_name = (await BOT.me()).username if BOT else "MI_transferBot"
         out["invite"] = {"link": f"https://t.me/{bot_name}?start=ref{uid}", "bot": bot_name,
                          "invited": inv["n"], "drivers": inv["drivers"], "rides": inv["rides"]}
+        # объявления из групп Telegram / Viber (тот же разбор, что в «Попутчиках»): реклама отброшена,
+        # перевозчики помечены — в трансферах они идут в «🚐 Бус / перевозчики»
+        groups = []
+        for r in await tr.pool.fetch(
+                "SELECT * FROM ride_posts WHERE active AND source<>'bot' AND NOT COALESCE(is_ad, FALSE) "
+                "AND from_place IS NOT NULL AND to_place IS NOT NULL AND COALESCE(expires_at, ts + 86400) > $1 "
+                "ORDER BY ts DESC LIMIT 400", now):
+            r = dict(r)
+            groups.append({"id": r["id"], "kind": r["kind"], "from": r["from_place"], "to": r["to_place"],
+                           "at": r["trip_at"], "when": r["when_label"] or "", "seats": r["seats"], "people": r["people"],
+                           "text": (r["text"] or "")[:400], "phone": r["phone"], "tg": r["author_username"],
+                           "name": r["author_name"], "link": r["link"], "chat": r["chat"], "ts": r["ts"],
+                           "carrier": is_carrier(r)})
+        out["groups"] = groups
         out["subs"] = [{"id": r["id"], "from": r["frm"], "to": r["dst"]} for r in await tr.pool.fetch(
             "SELECT * FROM tr_subs WHERE user_id=$1 ORDER BY id", uid)]
         if uid in ADMIN_IDS:
