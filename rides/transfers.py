@@ -390,9 +390,7 @@ async def moved_location(msg: Message, rides_db):
 
 async def remind_pending(rides_db) -> None:
     """Заявка без ответа: через 10 мин — второе сообщение водителю, через 30 мин — админу кнопки «позвонить / Viber /
-    WhatsApp» водителю, пассажиру — что мы его ищем. Ночью (23–7) не дёргаем."""
-    if not 7 <= datetime.now(TZ).hour < 23:
-        return
+    WhatsApp» водителю, пассажиру — что мы его ищем. Круглые сутки: перевозки едут и ночью."""
     tr, now = TrDB(rides_db.pool), time.time()
     for r in await rides_db.pool.fetch("SELECT id, reminded, created_at FROM tr_bookings WHERE status='pending' "
                                        "AND reminded < 2 AND created_at < $1", now - 600):
