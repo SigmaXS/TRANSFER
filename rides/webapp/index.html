@@ -177,7 +177,10 @@ a{color:inherit;text-decoration:none}
 .chatbar button{width:44px;height:44px;border-radius:12px;background:var(--acc);color:var(--onacc);font-size:18px;font-weight:800;flex:none}
 .adm{border-color:var(--accdim)}
 /* трансферы: жёлто-голубой, ярче основной ленты */
-.tr-hero{position:relative;border-radius:20px;padding:14px 76px 14px 16px;margin-bottom:12px;background:linear-gradient(120deg,#003F8A 0%,#0057B7 45%,#1E78FF 100%);color:#fff;display:flex;flex-direction:column;gap:3px;overflow:hidden;border-bottom:4px solid #FFD500}
+#o-tr{--h1:#003F8A;--h2:#0057B7;--h3:#1E78FF;--hl:#FFD500;--on:#1E78FF}
+#o-tr[data-dir=pmr]{--h1:#6E0B10;--h2:#A3141B;--h3:#D23A3A;--hl:#1FA34A;--on:#C62828}
+#o-tr[data-dir=gag]{--h1:#0A4A92;--h2:#1976D2;--h3:#4FA3F0;--hl:#E53935;--on:#1976D2}
+.tr-hero{position:relative;border-radius:20px;padding:14px 76px 14px 16px;margin-bottom:12px;background:linear-gradient(120deg,var(--h1) 0%,var(--h2) 45%,var(--h3) 100%);color:#fff;display:flex;flex-direction:column;gap:3px;overflow:hidden;border-bottom:4px solid var(--hl)}
 .tr-hero b{font-size:24px;font-weight:900;letter-spacing:.2px}.tr-hero span{font-size:13px;opacity:.92}.tr-hero em{font-style:normal;font-size:11px;font-weight:700;background:#FFD500;color:#0B2A55;border-radius:8px;padding:3px 8px;align-self:flex-start;margin-top:6px}
 .tr-flag{position:absolute;right:16px;top:50%;width:44px;height:44px;margin-top:-24px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#FFF6B0,#FFD500 60%,#F2B700);box-shadow:0 0 0 7px rgba(255,213,0,.22),0 0 0 15px rgba(255,213,0,.1)}
 .tr-hero b{font-size:22px!important}
@@ -185,7 +188,17 @@ a{color:inherit;text-decoration:none}
 .tr-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0B1730;border-top:1px solid #1E3A66;padding:8px 6px calc(10px + env(safe-area-inset-bottom,0px));z-index:25}
 .tr-nav button{flex:1;text-align:center;font-size:11px;color:#8FA6C8}
 .tr-nav button i{display:block;font-style:normal;font-size:19px;margin:0 auto 3px;width:52px;padding:4px 0;border-radius:14px}
-.tr-nav .on{color:#FFD500;font-weight:700}.tr-nav .on i{background:#1E78FF}
+.tr-nav .on{color:#FFD500;font-weight:700}.tr-nav .on i{background:var(--on)}
+#o-tr[data-dir=pmr] .tr-flag,#o-tr[data-dir=gag] .tr-flag{width:52px;height:36px;margin-top:-20px;border-radius:8px;box-shadow:0 2px 8px #0006}
+#o-tr[data-dir=pmr] .tr-flag{background:linear-gradient(#C8102E 0 33%,#1E8C3A 33% 67%,#C8102E 67%)}
+#o-tr[data-dir=gag] .tr-flag{background:linear-gradient(#2A6FDB 0 60%,#fff 60% 80%,#E53935 80%)}
+.fl{display:inline-block;width:30px;height:21px;border-radius:5px;flex:none;box-shadow:0 1px 3px #0008;vertical-align:middle}
+.fl.ua{background:linear-gradient(#0057B7 50%,#FFD500 50%)}.fl.pmr{background:linear-gradient(#C8102E 0 33%,#1E8C3A 33% 67%,#C8102E 67%)}
+.fl.gag{background:linear-gradient(#2A6FDB 0 60%,#fff 60% 80%,#E53935 80%)}.fl.md{background:linear-gradient(90deg,#0046AE 33%,#FFD200 33% 67%,#CC092F 67%)}
+.fl.all{background:conic-gradient(#0057B7 0 25%,#FFD500 0 50%,#C8102E 0 75%,#1E8C3A 0)}
+.tr-role button .fl{width:56px;height:40px;border-radius:10px}
+.tr-role button.on{border-color:#FFD500;background:linear-gradient(180deg,#2A2A12,#15233A)}
+.tr-inv .tiles{margin:8px 0;grid-template-columns:repeat(3,1fr)}.tr-inv .tile .n{font-size:24px}.tr-set{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .tr-nav .n{display:inline-block;min-width:16px;padding:0 4px;margin-left:2px;border-radius:8px;background:#FFD500;color:#0B2A55;font-size:10px;font-weight:800}
 /* выбор роли при первом входе */
 .tr-role{display:flex;flex-direction:column;gap:12px;margin-top:6px}
@@ -1595,7 +1608,7 @@ function trCard(t) {
     ${trTrust(t.driver)}<div class="tr-ams">${amChips(t.driver.amenities, TR.st.amenities)}</div></button>`;
 }
 function trFeedList() {
-  const q = TR.q, list = TR.st.feed.filter(t => trServes(t, q.from, q.to) && trDayOk(t));
+  const q = TR.q, list = TR.st.feed.filter(t => trServes(t, q.from, q.to) && trDayOk(t) && (q.from || q.to || q.driver || trDirOk(t)) && (!q.driver || t.driver.id === q.driver));
   return list.length ? list.map(trCard).join('')
     : `<div class="empty"><b>${q.from || q.to || q.day ? 'По этому маршруту машин пока нет' : 'Пока нет поездок'}</b>Оставьте запрос «Ищу машину» — водители, которые едут так, предложат место и цену.</div>`;
 }
@@ -1643,6 +1656,56 @@ function trOfferForm(rid) {
       haptic('heavy'); toast('✅ Предложение у пассажира'); TR.tab = 'driver'; trLoad() } catch (e) { toast(e.message) }
   };
 }
+// направления: у каждого своя тема (Украина — сине-жёлтая, Приднестровье — красно-зелёная, Гагаузия — сине-бело-красная)
+const TR_DIRS = {
+  ua: { t: 'Украина ↔ Молдова', s: 'Одесса, Измаил, Киев ↔ Кишинёв', c: ['Одесса', 'Измаил', 'Киев', 'Николаев', 'Белгород-Днестровский', 'Паланка', 'Рени', 'Килия', 'Болград', 'Арциз', 'Херсон', 'Винница', 'Львов', 'Днепр', 'Харьков', 'Подольск', 'Черновцы', 'Затока', 'Черноморск', 'Южный', 'Ивано-Франковск'] },
+  pmr: { t: 'Приднестровье ↔ Кишинёв', s: 'Тирасполь, Бендеры, Рыбница', c: ['Тирасполь', 'Бендеры', 'Рыбница', 'Дубоссары', 'Слободзея', 'Григориополь', 'Каменка', 'Днестровск', 'Первомайск'] },
+  gag: { t: 'Гагаузия ↔ Кишинёв', s: 'Комрат, Чадыр-Лунга, Вулканешты', c: ['Комрат', 'Чадыр-Лунга', 'Вулканешты', 'Конгаз', 'Копчак', 'Бешалма', 'Томай', 'Авдарма', 'Светлый'] },
+};
+const trDirs = () => TR.dirs || [];
+const trTheme = () => { const d = trDirs().find(x => TR_DIRS[x]); return d || 'ua' };
+const trInDir = (t, d) => [t.from, ...(t.stops || []), t.to].some(c => TR_DIRS[d].c.some(x => trIs(x, c)));
+const trDirOk = t => { const ds = trDirs().filter(x => TR_DIRS[x]); return !ds.length || trDirs().includes('all') || ds.some(d => trInDir(t, d)) };
+const trCities = () => { const ds = trDirs().filter(x => TR_DIRS[x]); const own = ds.flatMap(d => TR_DIRS[d].c); return [...new Set([...own, 'Кишинёв', ...TR_CITIES])] };
+const trDirName = () => { const ds = trDirs(); if (ds.includes('all') || ds.length > 1) return 'Все направления'; return TR_DIRS[ds[0]] ? TR_DIRS[ds[0]].t : 'Украина ↔ Молдова' };
+function trDirScreen(again) {
+  const drv = TR.role === 'driver', sel = new Set(again ? trDirs() : []);
+  const opts = Object.entries(TR_DIRS).map(([k, d]) => [k, d.t, d.s]);
+  if (drv) opts.push(['all', 'Все направления', 'Покажу все запросы и поездки']);
+  const paint = () => $$('#tr-dirs [data-trdir]').forEach(b => b.classList.toggle('on', sel.has(b.dataset.trdir)));
+  $('#o-tr').dataset.dir = 'ua';
+  $('#o-tr').innerHTML = `<div class="tr-hero"><div class="tr-flag"></div><b>${drv ? 'Куда вы возите?' : 'Куда едете?'}</b><span>${drv ? 'Можно выбрать несколько — пришлём запросы пассажиров по ним' : 'Покажу машины по вашему направлению'}</span></div>
+    <div class="tr-role" id="tr-dirs">${opts.map(([k, t, sub]) => `<button data-trdir="${k}"><span class="fl ${k}"></span><div><b>${t}</b><span>${sub}</span></div></button>`).join('')}</div>
+    ${drv ? '<button class="btn y big" id="tr-dirs-ok" style="width:100%;margin-top:14px">Готово</button>' : ''}
+    <p class="tr-sub" style="margin-top:10px">Поменять можно в любой момент в профиле.</p>`;
+  paint();
+  const save = () => { TR.dirs = [...sel]; store.set('tr_dirs', TR.dirs); api('tr/prefs', { method: 'POST', body: { dirs: TR.dirs, role: TR.role } }).catch(() => {}); haptic('heavy'); trRender(); if (drv && !TR.st.driver && !again) trDriverForm() };
+  $('#tr-dirs').onclick = e => { const b = e.target.closest('[data-trdir]'); if (!b) return; haptic(); const k = b.dataset.trdir;
+    if (!drv) { sel.clear(); sel.add(k); paint(); return setTimeout(save, 150) }
+    if (k === 'all') { sel.clear(); sel.add('all') } else { sel.delete('all'); sel.has(k) ? sel.delete(k) : sel.add(k) } paint() };
+  const ok = $('#tr-dirs-ok'); if (ok) ok.onclick = () => sel.size ? save() : toast('Выберите хотя бы одно направление');
+}
+function trInviteLink() { const i = TR.st.invite || {}, d = trTheme(); return (i.link || '').replace('start=', `start=${d}_`) }
+function trInvite() {
+  const link = trInviteLink(), drv = TR.role === 'driver';
+  const text = drv ? 'Ищу пассажиров и бронирую места в машинах — Попутчики в Telegram. Регистрируйся водителем:' : 'Нахожу машины Украина ↔ Молдова и по Молдове в Попутчиках — бронь и телефон водителя в один клик:';
+  const u = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else open(u);
+}
+function trSettings() {
+  const st = TR.st, inv = st.invite || {}, lang = store.get('lang', (st.prefs || {}).lang || 'ru');
+  return `<div class="lbl"><span>Настройки</span></div>
+    <div class="tr-box"><div class="tr-row"><b>Направление</b><button class="btn sm" id="tr-dir-edit">Изменить</button></div>
+      <div class="tr-set">${(trDirs().length ? trDirs() : ['ua']).map(d => `<span class="tr-am"><span class="fl ${d}" style="width:18px;height:13px;border-radius:3px"></span> ${d === 'all' ? 'Все направления' : TR_DIRS[d].t}</span>`).join('')}</div>
+      <div class="tr-row" style="margin-top:6px"><b>Язык</b><div class="tr-me" style="flex:0 0 190px">${[['ru', 'RU'], ['uk', 'UA'], ['ro', 'RO']].map(([k, l]) => `<button data-trlang="${k}" class="${lang === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+    ${(st.subs || []).length ? `<div class="lbl"><span>🔔 Подписки на маршруты</span></div><div class="tr-box">${st.subs.map(x => `<div class="tr-row"><span>${esc(x.from)} → ${esc(x.to)}</span><button class="btn sm" data-trsubdel="${x.id}" aria-label="Отписаться">✕</button></div>`).join('')}<div class="tr-sub">Пришлём в бот, как только появится машина.</div></div>` : ''}
+    <div class="lbl"><span>🎁 Приглашения</span></div>
+    <div class="tr-box tr-hl tr-inv"><b style="font-size:18px">Пригласите ${TR.role === 'driver' ? 'водителей и пассажиров' : 'друзей и водителей'}</b>
+      <span class="tr-sub">Считаем всех, кто пришёл по вашей ссылке. Скоро за приглашения — бонусы${TR.role === 'driver' ? ', скидка на комиссию' : ''} и приоритет.</span>
+      <div class="tiles"><div class="tile"><div class="n">${inv.invited || 0}</div><div class="l">пришли по ссылке</div></div><div class="tile"><div class="n">${inv.drivers || 0}</div><div class="l">из них водители</div></div><div class="tile"><div class="n">${inv.rides || 0}</div><div class="l">их поездок</div></div></div>
+      <button class="btn y big" id="tr-invite" style="width:100%">📨 Пригласить</button>
+      <button class="btn sm" id="tr-invcopy" style="align-self:center">Скопировать ссылку</button></div>`;
+}
 async function openTr(tab) {
   if (tab) TR.tab = tab;
   TR.view = null;
@@ -1651,8 +1714,11 @@ async function openTr(tab) {
 }
 async function trLoad() {
   try { TR.st = await api('tr/state') } catch (e) { $('#o-tr').innerHTML = `<div class="empty"><b>Раздел пока в тесте</b>${esc(e.message)}</div>`; return }
-  TR.role = TR.role || store.get('tr_role', TR.st.driver ? 'driver' : null);
+  TR.role = TR.role || store.get('tr_role', (TR.st.prefs || {}).role || (TR.st.driver ? 'driver' : null));
+  TR.dirs = TR.dirs || store.get('tr_dirs', null) || ((TR.st.prefs || {}).dirs || []).filter(Boolean);
+  if (!TR.dirs.length) TR.dirs = null;
   if (!TR.role) return trRoleScreen();
+  if (!TR.dirs) return trDirScreen();
   trRender();
 }
 function trShell(inner) {
@@ -1663,7 +1729,8 @@ function trShell(inner) {
   if (drv) tabs.splice(0, 3, tabs[2], tabs[0], tabs[1]);
   if (st.admin) tabs.push(['admin', '🛠', 'Админ']);
   const sub = drv ? 'Я водитель · ищу пассажиров' : 'Я пассажир · ищу машину';
-  return `<div class="tr-hero"><div class="tr-flag"></div><b>Трансферы</b><span>Украина ↔ Молдова · ${sub}</span>${st.public ? '' : '<em>Тест · видят только админы</em>'}</div>${inner}
+  $('#o-tr').dataset.dir = trTheme();
+  return `<div class="tr-hero"><div class="tr-flag"></div><b>Трансферы</b><span>${trDirName()} · ${sub}</span>${st.public ? '' : '<em>Тест · видят только админы</em>'}</div>${inner}
     <nav class="tr-nav">${tabs.map(([k, ic, l]) => `<button data-trtab="${k}" class="${TR.tab === k ? 'on' : ''}"><i>${ic}</i>${l}${k === 'driver' && pend ? `<span class="n">${pend}</span>` : ''}</button>`).join('')}</nav>`;
 }
 function trRoleScreen() {
@@ -1675,6 +1742,8 @@ function trRoleScreen() {
 function trSetRole(r) {
   TR.role = r; store.set('tr_role', r); haptic('heavy');
   TR.tab = r === 'driver' ? 'driver' : 'feed';
+  api('tr/prefs', { method: 'POST', body: { role: r } }).catch(() => {});
+  if (!TR.dirs) return trDirScreen();
   trRender();
   if (r === 'driver' && !TR.st.driver) trDriverForm();
 }
@@ -1683,9 +1752,12 @@ function trRender() {
   const st = TR.st; let h = '';
   if (TR.tab === 'feed') {
     const q = TR.q;
-    h = `<div class="tr-search"><datalist id="tr-cities">${TR_CITIES.map(c => `<option value="${c}">`).join('')}</datalist>
+    const subbed = (st.subs || []).some(x => trIs(q.from, x.from) && trIs(q.to, x.to));
+    h = `<div class="tr-search"><datalist id="tr-cities">${trCities().map(c => `<option value="${c}">`).join('')}</datalist>
         <div class="tr-sf"><div class="col"><input id="trs-from" list="tr-cities" placeholder="🔵 Откуда" value="${esc(q.from)}"><input id="trs-to" list="tr-cities" placeholder="🟡 Куда" value="${esc(q.to)}"></div><button class="tr-swap" id="trs-swap" aria-label="Поменять местами">⇅</button></div>
         <div class="tr-days">${[['', 'Любой день'], ['today', 'Сегодня'], ['tomorrow', 'Завтра']].map(([k, l]) => `<button class="chip tog ${q.day === k ? 'on' : ''}" data-trday="${k}">${l}</button>`).join('')}<input type="date" id="trs-date" class="chip ${/^\d{4}/.test(q.day) ? 'on' : ''}" value="${/^\d{4}/.test(q.day) ? q.day : ''}"></div></div>
+      ${q.driver ? `<div class="chips" style="margin-bottom:10px"><button class="chip on" data-trnodrv>Только ${esc(q.driverName || 'этот водитель')} ✕</button></div>` : ''}
+      ${q.from && q.to ? `<button class="btn ${subbed ? '' : 'y'} sm" data-trsub style="width:100%;margin-bottom:10px">${subbed ? '🔔 Подписка включена — пришлём новые машины' : `🔔 Сообщать о новых машинах ${esc(q.from)} → ${esc(q.to)}`}</button>` : ''}
       ${TR.role !== 'driver' ? '<button class="tr-ask" id="tr-ask">🙋 Не нашли? «Ищу машину» — водители предложат сами</button>' : ''}
       <div id="tr-list">${trFeedList()}</div>`;
   } else if (TR.tab === 'driver') {
@@ -1703,13 +1775,14 @@ function trRender() {
         <div class="tr-sub">${esc(t.when)} · свободно ${t.free} из ${t.seats}</div>
         ${t.bookings.map(b => `<div class="tr-bk"><div class="t"><b>${esc(b.passenger || 'Пассажир')} · ${b.seats} мест</b><span>${b.msg ? '«' + esc(b.msg) + '»' : ''}${b.passenger_phone ? ' 📞 ' + esc(b.passenger_phone) : ''}</span></div>
           ${b.status === 'pending' ? `<button class="btn y sm" data-tracc="${b.id}">Принять</button><button class="btn sm" data-trdec="${b.id}">✕</button>` : `<button class="btn sm" data-trmap="${b.id}">🗺 Карта</button>`}</div>${b.status === 'accepted' ? trReach(b.passenger_phone, b.passenger_tg) : ''}`).join('') || '<div class="tr-sub">Броней пока нет</div>'}
-        <div class="acts"><button class="btn sm" data-trdel="${t.id}">Снять поездку</button></div></div>`).join('') : '<div class="tr-sub" style="padding:4px 2px 12px">Добавьте поездку — пассажиры увидят её в ленте.</div>'}
+        <div class="acts"><button class="btn sm" data-trrepeat="${t.id}">🔁 Повторить</button><button class="btn sm" data-trdel="${t.id}">Снять поездку</button></div></div>`).join('') : '<div class="tr-sub" style="padding:4px 2px 12px">Добавьте поездку — пассажиры увидят её в ленте.</div>'}
       <div class="lbl"><span>🙋 Пассажиры ищут машину</span></div>
-      ${(st.requests || []).filter(r => !r.mine || !st.public).sort((a, b) => b.match - a.match).map(r => `<div class="tr-box ${r.match ? 'tr-hl' : ''}"><div class="tr-row"><b>${esc(r.from)} → ${esc(r.to)}</b><span class="tr-sub">${esc(r.when)}</span></div>
+      ${(st.requests || []).filter(r => (!r.mine || !st.public) && (r.match || trDirOk(r))).sort((a, b) => b.match - a.match).map(r => `<div class="tr-box ${r.match ? 'tr-hl' : ''}"><div class="tr-row"><b>${esc(r.from)} → ${esc(r.to)}</b><span class="tr-sub">${esc(r.when)}</span></div>
         <div class="tr-sub">${esc(r.name || 'Пассажир')} · мест: ${r.seats}${r.note ? ' · «' + esc(r.note) + '»' : ''}${r.match ? ' · <i class="tr-wait">по вашему маршруту</i>' : ''}</div>
         ${r.offer ? `<div class="tr-sub">Вы предложили ${r.offer.price} лей · ${r.offer.status === 'accepted' ? '<i class="tr-ok">принято — телефон в боте</i>' : r.offer.status === 'declined' ? 'отказ' : 'ждёт ответа'}</div>` : `<button class="btn y sm" data-troffer="${r.id}" style="align-self:flex-start">💬 Предложить место</button>`}</div>`).join('')
         || '<div class="tr-sub" style="padding:0 2px 12px">Сейчас никто не ищет — пришлём в бот, как только появится запрос по вашему маршруту.</div>'}`
       : `<div class="tr-box"><b style="font-size:17px">Станьте водителем трансферов</b><p class="tr-sub">Едете в Одессу или в Кишинёв не полным? Добавьте машину — пассажиры забронируют свободные места. Пока бесплатно.</p><button class="btn y big" id="tr-edit" style="width:100%">Заполнить профиль водителя</button></div>`;
+    h += trSettings();
   } else if (TR.tab === 'mine') {
     const reqs = (st.my_requests || []).map(r => `<div class="tr-box tr-req"><div class="tr-row"><b>🙋 ${esc(r.from)} → ${esc(r.to)}</b><span class="tr-sub">${esc(r.when)} · мест: ${r.seats}</span></div>
       ${r.offers.length ? r.offers.map(o => `<div class="tr-bk"><div class="t"><b>${esc(o.driver.name || 'Водитель')} · ${o.price} лей${o.at ? ' · ' + esc(o.at) : ''}</b><span>${esc(o.driver.car || '')} · ${trStars(o.driver)} · ${o.driver.trips || 0} поездок${o.note ? ' · «' + esc(o.note) + '»' : ''}</span>${trTrust(o.driver)}${o.phone ? `<div class="tr-contact">📞 <b>${esc(o.phone)}</b></div>${trReach(o.phone, o.tg)}` : ''}</div>
@@ -1722,6 +1795,7 @@ function trRender() {
       <div class="tr-sub">${esc(b.when)} · ${b.seats} мест · ${b.price * b.seats} лей · ${esc(b.driver ? b.driver.name : '')} · ${esc(b.driver ? b.driver.car : '')}</div>
       ${b.status === 'accepted' ? `<div class="tr-contact">📞 <b>${esc(b.driver_phone || '')}</b>${b.pickup ? ' · посадка: ' + esc(b.pickup) : ''}</div>${trReach(b.driver_phone, b.driver_tg)}` : ''}
       <div class="acts">${b.status === 'accepted' ? `<button class="btn y sm" data-trmap="${b.id}">🗺 Где водитель</button><button class="btn sm" data-trrev="${b.id}">${b.my_stars ? '★'.repeat(b.my_stars) : '⭐ Отзыв'}</button>` : ''}
+        ${b.driver && b.status === 'accepted' ? `<button class="btn sm" data-tragain="${b.driver.id}" data-n="${esc(b.driver.name || '')}">🔁 Снова с ним</button>` : ''}
         ${['pending', 'accepted'].includes(b.status) ? `<button class="btn sm" data-trcancel="${b.id}">Отменить</button>` : ''}</div></div>`).join('')
       : `<div class="empty"><b>Броней пока нет</b>Найдите машину во вкладке «Поездки».</div>`;
   } else if (TR.tab === 'admin') {
@@ -1758,8 +1832,9 @@ function trDriverForm() {
       amenities: $$('#trf-am .on').map(b => b.dataset.am), contacts: { viber: true, whatsapp: true, telegram: true } } }); haptic('heavy'); toast('✅ Профиль сохранён'); TR.tab = 'driver'; trLoad() } catch (e) { toast(e.message) }
   };
 }
-function trTripForm() {
-  const tm = new Date(Date.now() + 3 * 3600e3), pad = n => String(n).padStart(2, '0');
+function trTripForm(pre) {
+  const tm = pre ? new Date(pre.at * 1000 + 864e5) : new Date(Date.now() + 3 * 3600e3), pad = n => String(n).padStart(2, '0');
+  if (pre) while (tm < Date.now()) tm.setDate(tm.getDate() + 1);
   const date = `${tm.getFullYear()}-${pad(tm.getMonth() + 1)}-${pad(tm.getDate())}`;
   $('#o-tr').innerHTML = trShell(`<div class="tr-box"><b style="font-size:17px">Новая поездка</b>
     <datalist id="tr-cities">${TR_CITIES.map(c => `<option value="${c}">`).join('')}</datalist>
@@ -1775,6 +1850,9 @@ function trTripForm() {
     try { await api('tr/trip', { method: 'POST', body: { from: v('from'), to: v('to'), date: v('date'), time: v('time'), price: +v('price'), seats: +v('seats'), pickup: v('pickup'), dropoff: v('dropoff'), stops: v('stops'), note: v('note') } });
       haptic('heavy'); toast('✅ Поездка в ленте'); TR.tab = 'driver'; trLoad() } catch (e) { toast(e.message) }
   };
+  if (pre) { const set = (id, v) => { if (v != null) $('#trt-' + id).value = v };
+    set('from', pre.from); set('to', pre.to); set('price', pre.price); set('seats', pre.seats); set('pickup', pre.pickup); set('dropoff', pre.dropoff);
+    set('stops', (pre.stops || []).join(', ')); set('note', pre.note); $('#trt-time').value = `${pad(tm.getHours())}:${pad(tm.getMinutes())}` }
 }
 async function trTrip(id) {
   const t = TR.st.feed.find(x => x.id === id); if (!t) return;
@@ -1857,6 +1935,16 @@ $('#o-tr').onclick = async e => {
   else if ((x = g('[data-trday]'))) { haptic(); TR.q.day = x.dataset.trday; trRender() }
   else if (g('#trs-swap')) { haptic(); const q = TR.q; [q.from, q.to] = [$('#trs-to').value, $('#trs-from').value]; trRender() }
   else if (g('#tr-ask')) { haptic(); trReqForm() }
+  else if (g('#tr-dir-edit')) { haptic(); trDirScreen(true) }
+  else if ((x = g('[data-trlang]'))) { haptic(); store.set('lang', x.dataset.trlang); api('tr/prefs', { method: 'POST', body: { lang: x.dataset.trlang } }).catch(() => {}); toast(x.dataset.trlang === 'ru' ? 'Русский' : x.dataset.trlang === 'uk' ? 'Українська — переклад скоро' : 'Română — traducerea în curând'); trRender() }
+  else if (g('#tr-invite')) { haptic(); trInvite() }
+  else if (g('#tr-invcopy')) copy(trInviteLink(), 'Ссылка скопирована');
+  else if (g('[data-trsub]')) { const q = TR.q; if ((TR.st.subs || []).some(x => trIs(q.from, x.from) && trIs(q.to, x.to))) return toast('Уже подписаны — отписаться можно в профиле');
+    act('tr/sub', { from: q.from, to: q.to }, '🔔 Пришлём, как только появится машина') }
+  else if ((x = g('[data-trsubdel]'))) { try { await api('tr/sub/' + x.dataset.trsubdel, { method: 'DELETE' }); toast('Подписка снята'); trLoad() } catch (er) { toast(er.message) } }
+  else if ((x = g('[data-trrepeat]'))) { haptic(); trTripForm(TR.st.my_trips.find(t => t.id === +x.dataset.trrepeat)) }
+  else if ((x = g('[data-tragain]'))) { haptic(); TR.q = { from: '', to: '', day: '', driver: +x.dataset.tragain, driverName: x.dataset.n }; TR.tab = 'feed'; trRender() }
+  else if (g('[data-trnodrv]')) { haptic(); TR.q.driver = null; trRender() }
   else if (g('#tr-phone-ok')) { haptic(); trPhoneOk() }
   else if ((x = g('[data-troffer]'))) { haptic(); trOfferForm(+x.dataset.troffer) }
   else if ((x = g('[data-troa]'))) act('tr/offer/' + x.dataset.troa, { action: 'accept' }, '✅ Договорились — телефон водителя здесь и в боте');
@@ -1917,7 +2005,8 @@ $('#o-tr').onchange = async e => {
   else if (new URLSearchParams(location.search).get('v') === 'chat') { C.goto = +new URLSearchParams(location.search).get('r') || 0; C.goReply = true; openChat() }   // «↩️ Ответить» из бота
   else if (new URLSearchParams(location.search).get('v') === 'tr') {
     const u = new URLSearchParams(location.search);
-    if (!store.get('tr_role', null)) TR.role = u.get('tab') === 'driver' || u.get('r') ? 'driver' : 'passenger';
+    if (!store.get('tr_role', null)) TR.role = u.get('tab') === 'driver' || u.get('r') ? 'driver' : null;
+    if (u.get('dir') && TR_DIRS[u.get('dir')] && !store.get('tr_dirs', null)) { TR.dirs = [u.get('dir')]; store.set('tr_dirs', TR.dirs) }
     await openTr(u.get('tab') || (u.get('t') ? 'feed' : S.me.role === 'driver' ? 'driver' : 'mine'));
     if (u.get('t')) trTrip(+u.get('t')); else if (u.get('r')) trOfferForm(+u.get('r'));
   }   // кнопки из уведомлений о бронях

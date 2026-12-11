@@ -15,6 +15,7 @@ import time
 from datetime import datetime
 
 from aiogram import F, Router
+from aiogram.filters import CommandObject, CommandStart
 from aiogram.types import (BufferedInputFile, CallbackQuery, InlineKeyboardButton as B, InlineKeyboardMarkup, Message,
                            WebAppInfo)
 from aiohttp import web
@@ -56,6 +57,10 @@ ALTER TABLE tr_bookings ADD COLUMN IF NOT EXISTS reminded INT DEFAULT 0;
 CREATE TABLE IF NOT EXISTS tr_requests (
     id SERIAL PRIMARY KEY, passenger_id BIGINT, pname TEXT, pphone TEXT, username TEXT, frm TEXT, dst TEXT, day TEXT,
     seats INT, note TEXT, active BOOLEAN DEFAULT TRUE, created_at DOUBLE PRECISION);
+CREATE TABLE IF NOT EXISTS tr_users (
+    user_id BIGINT PRIMARY KEY, dirs JSONB DEFAULT '[]', lang TEXT, role TEXT, ref_by BIGINT, created_at DOUBLE PRECISION);
+CREATE TABLE IF NOT EXISTS tr_subs (
+    id SERIAL PRIMARY KEY, user_id BIGINT, frm TEXT, dst TEXT, created_at DOUBLE PRECISION, UNIQUE (user_id, frm, dst));
 CREATE TABLE IF NOT EXISTS tr_offers (
     id SERIAL PRIMARY KEY, request_id INT, driver_id BIGINT, price INT, at TEXT, note TEXT, status TEXT DEFAULT 'pending',
     created_at DOUBLE PRECISION, decided_at DOUBLE PRECISION, UNIQUE (request_id, driver_id));
@@ -339,6 +344,40 @@ async def got_contact(msg: Message, rides_db):
                      reply_markup=app_kb("🚐 Открыть профиль", "tr&tab=driver"))
 
 
+START_RE = re.compile(r"^(ua|pmr|gag|md)?_?(?:ref(\d+))?$")
+DIR_LANG = {"ua": "uk", "pmr": "ru", "gag": "ru", "md": "ro"}
+
+
+@router.message(CommandStart(deep_link=True, magic=F.args.regexp(START_RE)))
+async def start_link(msg: Message, command: CommandObject, rides_db):
+    """Ссылки из рекламы и приглашения: направление (ua/pmr/gag/md) и кто пригласил (ref<id>).
+    Пригласившему засчитываем только нового человека."""
+    from .handlers import welcome
+    m = START_RE.match(command.args or "")
+    d, ref = m.group(1), int(m.group(2)) if m.group(2) else None
+    uid = msg.from_user.id
+    is_new = not await rides_db.pool.fetchval("SELECT 1 FROM ride_users WHERE user_id=$1", uid)
+    if ref == uid or not is_new:
+        ref = None
+    await rides_db.pool.execute(
+        "INSERT INTO tr_users (user_id, dirs, lang, ref_by, created_at) VALUES ($1,$2::jsonb,$3,$4,$5) "
+        "ON CONFLICT (user_id) DO UPDATE SET dirs=CASE WHEN $2::jsonb <> '[]'::jsonb THEN $2::jsonb ELSE tr_users.dirs END, "
+        "lang=COALESCE($3, tr_users.lang), ref_by=COALESCE(tr_users.ref_by, $4)",
+        uid, json.dumps([d] if d else []), DIR_LANG.get(d), ref, time.time())
+    if ref:
+        try:
+            n = await rides_db.pool.fetchval("SELECT count(*) FROM tr_users WHERE ref_by=$1", ref)
+            await BOT.send_message(ref, f"🎉 По вашему приглашению пришёл {html.escape(msg.from_user.first_name or 'новый человек')}. "
+                                   f"Всего приглашено: <b>{n}</b>. За приглашения будут бонусы и приоритет.", parse_mode="HTML")
+        except Exception:  # noqa: BLE001
+            pass
+    if not allowed(uid):
+        return await welcome(msg, rides_db, msg.from_user)
+    await rides_db.ensure_user(uid, msg.from_user.username, 0)
+    await msg.answer("🚐 <b>Трансферы с местами</b>\nВыберите, кто вы, и бронируйте места в машинах — или найдите пассажиров.",
+                     parse_mode="HTML", reply_markup=app_kb("🚐 Открыть", "tr" + (f"&dir={d}" if d else "")))
+
+
 @router.callback_query(F.data.startswith("tr:rv:"))
 async def cb_review(cb: CallbackQuery, rides_db):
     _, _, bid, stars = cb.data.split(":")
@@ -547,6 +586,19 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             my_req.append({"id": r["id"], "from": r["frm"], "to": r["dst"], "when": day_label(r["day"]), "seats": r["seats"],
                            "note": r["note"], "active": r["active"], "offers": offers})
         out["my_requests"] = my_req
+        pref = await tr.pool.fetchrow("SELECT * FROM tr_users WHERE user_id=$1", uid)
+        out["prefs"] = {"dirs": _j(pref["dirs"], []) if pref else [], "lang": pref["lang"] if pref else None,
+                        "role": pref["role"] if pref else None}
+        inv = await tr.pool.fetchrow(
+            "SELECT count(*) n, count(d.user_id) drivers, "
+            "(SELECT count(*) FROM tr_bookings b WHERE b.status='accepted' AND b.passenger_id IN "
+            " (SELECT user_id FROM tr_users WHERE ref_by=$1)) rides "
+            "FROM tr_users u LEFT JOIN tr_drivers d ON d.user_id=u.user_id WHERE u.ref_by=$1", uid)
+        bot_name = (await BOT.me()).username if BOT else "MI_transferBot"
+        out["invite"] = {"link": f"https://t.me/{bot_name}?start=ref{uid}", "bot": bot_name,
+                         "invited": inv["n"], "drivers": inv["drivers"], "rides": inv["rides"]}
+        out["subs"] = [{"id": r["id"], "from": r["frm"], "to": r["dst"]} for r in await tr.pool.fetch(
+            "SELECT * FROM tr_subs WHERE user_id=$1 ORDER BY id", uid)]
         if uid in ADMIN_IDS:
             out["waiting"] = []
             for b in await tr.pool.fetch(
@@ -667,7 +719,7 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         # пассажиры, которые на этот день ищут машину по этому маршруту, узнают сразу
         t = await tr.trip(tid)
         day = datetime.fromtimestamp(at, TZ).strftime("%Y-%m-%d")
-        sent = 0
+        sent, told = 0, set()
         for r in await tr.pool.fetch("SELECT * FROM tr_requests WHERE active AND day=$1", day):
             if r["passenger_id"] == user["id"] and PUBLIC or not trip_serves(t, r["frm"], r["dst"]):
                 continue
@@ -677,8 +729,21 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
                     f"{trip_when(at)} · {price} лей/место\n🚘 {html.escape(d.get('car') or '')} · {html.escape(d.get('name') or '')}",
                     parse_mode="HTML", reply_markup=app_kb("🚐 Посмотреть и забронировать", f"tr&t={tid}"))
                 sent += 1
+                told.add(r["passenger_id"])
             except Exception as e:  # noqa: BLE001
                 log.info("trip→request notify: %s", e)
+        for r in await tr.pool.fetch("SELECT * FROM tr_subs"):
+            if r["user_id"] in told or (r["user_id"] == user["id"] and PUBLIC) or not trip_serves(t, r["frm"], r["dst"]):
+                continue
+            told.add(r["user_id"])
+            try:
+                await BOT.send_message(
+                    r["user_id"], f"🔔 <b>Новая машина по вашей подписке</b>\n{html.escape(frm)} → {html.escape(dst)}, "
+                    f"{trip_when(at)} · {price} лей/место\n🚘 {html.escape(d.get('car') or '')} · {html.escape(d.get('name') or '')}",
+                    parse_mode="HTML", reply_markup=app_kb("🚐 Посмотреть и забронировать", f"tr&t={tid}"))
+                sent += 1
+            except Exception as e:  # noqa: BLE001
+                log.info("trip→sub notify: %s", e)
         return web.json_response({"ok": True, "id": tid, "notified": sent})
 
     async def trip_del(request):
@@ -876,6 +941,34 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         ok, msg = await offer_decide(tr, int(request.match_info["id"]), user["id"], a == "accept")
         return web.json_response({"ok": ok, "error": None if ok else msg}, status=200 if ok else 400)
 
+    async def prefs(request):
+        user = await user_ok(request)
+        b = await body(request)
+        dirs = [x for x in (b.get("dirs") or []) if x in ("ua", "pmr", "gag", "md", "all")][:5]
+        lang = b.get("lang") if b.get("lang") in ("ru", "uk", "ro") else None
+        role = b.get("role") if b.get("role") in ("driver", "passenger") else None
+        await tr.pool.execute(
+            "INSERT INTO tr_users (user_id, dirs, lang, role, created_at) VALUES ($1,$2::jsonb,$3,$4,$5) "
+            "ON CONFLICT (user_id) DO UPDATE SET dirs=CASE WHEN $6 THEN $2::jsonb ELSE tr_users.dirs END, "
+            "lang=COALESCE($3, tr_users.lang), role=COALESCE($4, tr_users.role)",
+            user["id"], json.dumps(dirs), lang, role, time.time(), "dirs" in b)
+        return web.json_response({"ok": True})
+
+    async def sub_add(request):
+        user = await user_ok(request)
+        b = await body(request)
+        frm, dst = str(b.get("from") or "").strip()[:40], str(b.get("to") or "").strip()[:40]
+        if not frm or not dst:
+            return web.json_response({"error": "Укажите откуда и куда"}, status=400)
+        await tr.pool.execute("INSERT INTO tr_subs (user_id, frm, dst, created_at) VALUES ($1,$2,$3,$4) "
+                              "ON CONFLICT DO NOTHING", user["id"], frm, dst, time.time())
+        return web.json_response({"ok": True})
+
+    async def sub_del(request):
+        user = await user_ok(request)
+        await tr.pool.execute("DELETE FROM tr_subs WHERE id=$1 AND user_id=$2", int(request.match_info["id"]), user["id"])
+        return web.json_response({"ok": True})
+
     async def verify(request):
         user = await auth(request)
         if user["id"] not in ADMIN_IDS:
@@ -900,6 +993,9 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
     r.add_get("/app/api/tr/loc/{id:\\d+}", loc)
     r.add_post("/app/api/tr/verify/{uid:\\d+}", verify)
     r.add_post("/app/api/tr/request", req_add)
+    r.add_post("/app/api/tr/prefs", prefs)
+    r.add_post("/app/api/tr/sub", sub_add)
+    r.add_route("DELETE", "/app/api/tr/sub/{id:\\d+}", sub_del)
     r.add_route("DELETE", "/app/api/tr/request/{id:\\d+}", req_del)
     r.add_post("/app/api/tr/offer", offer_add)
     r.add_post("/app/api/tr/offer/{id:\\d+}", offer_act)
