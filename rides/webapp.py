@@ -843,6 +843,12 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         return web.FileResponse(GO_PAGE.parent / "privacy.html")
 
     app.router.add_get("/app/privacy", privacy)
+
+    async def i18n(_request):                         # словарь переводов интерфейса (ru → uk, ro)
+        return web.FileResponse(GO_PAGE.parent / "i18n.tsv", headers={"Content-Type": "text/plain; charset=utf-8",
+                                                                      "Cache-Control": "no-cache"})
+
+    app.router.add_get("/app/i18n.tsv", i18n)
     app.router.add_get("/app", page)
     app.router.add_get("/app/", page)
     app.router.add_get("/app/api/me", me)

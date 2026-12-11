@@ -952,6 +952,9 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             "ON CONFLICT (user_id) DO UPDATE SET dirs=CASE WHEN $6 THEN $2::jsonb ELSE tr_users.dirs END, "
             "lang=COALESCE($3, tr_users.lang), role=COALESCE($4, tr_users.role)",
             user["id"], json.dumps(dirs), lang, role, time.time(), "dirs" in b)
+        if lang:
+            from rides import i18n
+            i18n.LANG[user["id"]] = (lang, time.time())
         return web.json_response({"ok": True})
 
     async def sub_add(request):

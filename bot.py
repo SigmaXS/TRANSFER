@@ -4,6 +4,7 @@ import logging
 import os
 
 import asyncpg
+from rides import i18n as i18n_mod
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand, BotCommandScopeChat, MenuButtonWebApp, WebAppInfo
@@ -79,6 +80,8 @@ async def main():
     await rides_db.init()
     await transfers_mod.TrDB(pool).init()
     transfers_mod.BOT = bot
+    i18n_mod.POOL = pool
+    bot.session.middleware(i18n_mod.Translate())   # сообщения на украинском / румынском по выбору человека
     try:  # разбор объявлений мог измениться — поправить уже сохранённые
         log.info("Переразобрано объявлений: %s", await rides_db.reparse_live())
     except Exception as e:  # noqa: BLE001
