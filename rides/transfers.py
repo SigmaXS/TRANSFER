@@ -496,6 +496,8 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         if b["status"] == "accepted":
             out["driver_phone"] = d.get("phone")
             out["passenger_phone"] = b["pphone"]
+            out["driver_tg"] = d.get("username")
+            out["passenger_tg"] = b["username"]
             out["pickup"] = b["pickup"]
         return out
 
@@ -542,7 +544,8 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             for o in await tr.pool.fetch("SELECT * FROM tr_offers WHERE request_id=$1 ORDER BY price, id", r["id"]):
                 d = await tr.driver(o["driver_id"]) or {"user_id": o["driver_id"]}
                 offers.append({"id": o["id"], "price": o["price"], "at": o["at"], "note": o["note"], "status": o["status"],
-                               "driver": card(d), "phone": d.get("phone") if o["status"] == "accepted" else None})
+                               "driver": card(d), "phone": d.get("phone") if o["status"] == "accepted" else None,
+                               "tg": d.get("username") if o["status"] == "accepted" else None})
             my_req.append({"id": r["id"], "from": r["frm"], "to": r["dst"], "when": day_label(r["day"]), "seats": r["seats"],
                            "note": r["note"], "active": r["active"], "offers": offers})
         out["my_requests"] = my_req
@@ -555,7 +558,8 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
                 d = await tr.driver(b["driver_id"]) or {}
                 out["waiting"].append({"id": b["id"], "mins": int((now - b["created_at"]) / 60), "route": f"{b['frm']} → {b['dst']}",
                                        "when": trip_when(b["at"]), "seats": b["seats"], "passenger": b["pname"],
-                                       "driver": d.get("name"), "car": d.get("car"), "phone": d.get("phone")})
+                                       "driver": d.get("name"), "car": d.get("car"), "phone": d.get("phone"),
+                                       "tg": d.get("username")})
             out["stats"] = dict(await tr.pool.fetchrow(
                 "SELECT (SELECT count(*) FROM tr_drivers) drivers, (SELECT count(*) FROM tr_drivers WHERE NOT verified) "
                 "unverified, (SELECT count(*) FROM tr_bookings WHERE created_at > $1) bookings, "

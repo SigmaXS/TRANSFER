@@ -245,6 +245,7 @@ a{color:inherit;text-decoration:none}
 .tr-via{font-size:12px;color:#8EC5FF}.tr-reach{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tr-req{border-color:#FFD500}
 .bi{width:1.25em;height:1.25em;vertical-align:-.28em;flex:none}
 .ic .bi{width:22px;height:22px}
+.tr-reach{align-items:center}.tr-ic{width:46px;height:40px;padding:0!important;display:grid;place-items:center}.tr-ic .bi{width:28px;height:28px;vertical-align:0}
 </style>
 </head>
 <body>
@@ -412,6 +413,7 @@ a{color:inherit;text-decoration:none}
 <script>
 // значки Viber и WhatsApp вместо 💜 и 🟢
 const IC_VB = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7360F2" d="M12 1.8c-5.6 0-9.6 1.6-9.6 8.6 0 4.6 1.7 6.8 4.8 7.8V22l3.4-3.3H12c5.6 0 9.6-1.6 9.6-8.3S17.6 1.8 12 1.8z"/><path fill="#fff" d="M9 6.4c-.3-.3-.8-.3-1.1 0l-.9.8c-.5.5-.6 1.3-.2 2.1 1.4 2.9 3.2 4.8 6 6.3.8.4 1.6.3 2.1-.2l.8-.9c.3-.3.3-.8 0-1.1l-1.4-1.2c-.3-.3-.8-.2-1.1.1l-.5.6c-1.4-.7-2.5-1.8-3.2-3.2l.6-.5c.3-.3.4-.8.1-1.1z"/><path fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" d="M12.6 5.4a4.7 4.7 0 0 1 4.4 4.5M12.6 7.5a2.5 2.5 0 0 1 2.3 2.4"/></svg>';
+const IC_TG = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#29A9EB"/><path fill="#fff" d="M5.4 11.8l11.3-4.4c.5-.2 1 .1.8.9l-1.9 9c-.1.6-.5.8-1 .5l-2.9-2.1-1.4 1.3c-.2.2-.3.3-.6.3l.2-3 5.4-4.9c.2-.2 0-.3-.3-.1l-6.7 4.2-2.9-.9c-.6-.2-.6-.6.1-.8z"/></svg>';
 const IC_WA = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/><path fill="#fff" d="M8.6 6.9c-.3 0-.7.1-1 .5-.3.4-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.3 5.1 4.5 2.5 1 3 .8 3.6.7.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4l-2-1c-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6z"/></svg>';
 const tg = window.Telegram && Telegram.WebApp;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -1579,7 +1581,8 @@ function trDayOk(t) {
   return new Date(t.at * 1000).toDateString() === want.toDateString();
 }
 const trTrust = d => { const a = []; if (d.verified) a.push('<span>✓ проверен</span>'); if (d.phone_ok) a.push('<span class="b">📞 телефон подтверждён</span>'); if (d.regular) a.push('<span class="y">🔁 ездит постоянно</span>'); return a.length ? `<div class="tr-trust">${a.join('')}</div>` : '' };
-const trReach = ph => ph ? `<div class="tr-reach"><button class="btn sm" data-act="call" data-ph="${esc(ph)}">📞 Позвонить</button><button class="btn sm" data-act="viber" data-ph="${esc(ph)}">${IC_VB} Viber</button><button class="btn sm" data-act="wa" data-ph="${esc(ph)}">${IC_WA} WhatsApp</button></div>` : '';
+// связаться: «Позвонить» + значки Telegram (в приоритете), Viber, WhatsApp — без подписей
+const trReach = (ph, u) => ph || u ? `<div class="tr-reach">${ph ? `<button class="btn sm" data-act="call" data-ph="${esc(ph)}">📞 Позвонить</button>` : ''}<button class="btn sm tr-ic" aria-label="Telegram" ${u ? `data-act="tg" data-u="${esc(u)}"` : `data-act="tgph" data-ph="${esc(ph)}"`}>${IC_TG}</button>${ph ? `<button class="btn sm tr-ic" aria-label="Viber" data-act="viber" data-ph="${esc(ph)}">${IC_VB}</button><button class="btn sm tr-ic" aria-label="WhatsApp" data-act="wa" data-ph="${esc(ph)}">${IC_WA}</button>` : ''}</div>` : '';
 const trDate = d => { const pad = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` };
 function trCard(t) {
   return `<button class="tr-card" data-trtrip="${t.id}">
@@ -1699,7 +1702,7 @@ function trRender() {
       ${st.my_trips.length ? st.my_trips.map(t => `<div class="tr-box"><div class="tr-row"><b>${esc(t.from)} → ${esc(t.to)}</b><b class="tr-price">${t.price} лей</b></div>
         <div class="tr-sub">${esc(t.when)} · свободно ${t.free} из ${t.seats}</div>
         ${t.bookings.map(b => `<div class="tr-bk"><div class="t"><b>${esc(b.passenger || 'Пассажир')} · ${b.seats} мест</b><span>${b.msg ? '«' + esc(b.msg) + '»' : ''}${b.passenger_phone ? ' 📞 ' + esc(b.passenger_phone) : ''}</span></div>
-          ${b.status === 'pending' ? `<button class="btn y sm" data-tracc="${b.id}">Принять</button><button class="btn sm" data-trdec="${b.id}">✕</button>` : `<button class="btn sm" data-trmap="${b.id}">🗺 Карта</button>`}</div>${b.status === 'accepted' ? trReach(b.passenger_phone) : ''}`).join('') || '<div class="tr-sub">Броней пока нет</div>'}
+          ${b.status === 'pending' ? `<button class="btn y sm" data-tracc="${b.id}">Принять</button><button class="btn sm" data-trdec="${b.id}">✕</button>` : `<button class="btn sm" data-trmap="${b.id}">🗺 Карта</button>`}</div>${b.status === 'accepted' ? trReach(b.passenger_phone, b.passenger_tg) : ''}`).join('') || '<div class="tr-sub">Броней пока нет</div>'}
         <div class="acts"><button class="btn sm" data-trdel="${t.id}">Снять поездку</button></div></div>`).join('') : '<div class="tr-sub" style="padding:4px 2px 12px">Добавьте поездку — пассажиры увидят её в ленте.</div>'}
       <div class="lbl"><span>🙋 Пассажиры ищут машину</span></div>
       ${(st.requests || []).filter(r => !r.mine || !st.public).sort((a, b) => b.match - a.match).map(r => `<div class="tr-box ${r.match ? 'tr-hl' : ''}"><div class="tr-row"><b>${esc(r.from)} → ${esc(r.to)}</b><span class="tr-sub">${esc(r.when)}</span></div>
@@ -1709,7 +1712,7 @@ function trRender() {
       : `<div class="tr-box"><b style="font-size:17px">Станьте водителем трансферов</b><p class="tr-sub">Едете в Одессу или в Кишинёв не полным? Добавьте машину — пассажиры забронируют свободные места. Пока бесплатно.</p><button class="btn y big" id="tr-edit" style="width:100%">Заполнить профиль водителя</button></div>`;
   } else if (TR.tab === 'mine') {
     const reqs = (st.my_requests || []).map(r => `<div class="tr-box tr-req"><div class="tr-row"><b>🙋 ${esc(r.from)} → ${esc(r.to)}</b><span class="tr-sub">${esc(r.when)} · мест: ${r.seats}</span></div>
-      ${r.offers.length ? r.offers.map(o => `<div class="tr-bk"><div class="t"><b>${esc(o.driver.name || 'Водитель')} · ${o.price} лей${o.at ? ' · ' + esc(o.at) : ''}</b><span>${esc(o.driver.car || '')} · ${trStars(o.driver)} · ${o.driver.trips || 0} поездок${o.note ? ' · «' + esc(o.note) + '»' : ''}</span>${trTrust(o.driver)}${o.phone ? `<div class="tr-contact">📞 <b>${esc(o.phone)}</b></div>${trReach(o.phone)}` : ''}</div>
+      ${r.offers.length ? r.offers.map(o => `<div class="tr-bk"><div class="t"><b>${esc(o.driver.name || 'Водитель')} · ${o.price} лей${o.at ? ' · ' + esc(o.at) : ''}</b><span>${esc(o.driver.car || '')} · ${trStars(o.driver)} · ${o.driver.trips || 0} поездок${o.note ? ' · «' + esc(o.note) + '»' : ''}</span>${trTrust(o.driver)}${o.phone ? `<div class="tr-contact">📞 <b>${esc(o.phone)}</b></div>${trReach(o.phone, o.tg)}` : ''}</div>
         ${o.status === 'pending' ? `<button class="btn y sm" data-troa="${o.id}">Принять</button><button class="btn sm" data-trod="${o.id}">✕</button>` : `<i class="tr-st ${o.status === 'accepted' ? 'ok' : 'no'}">${o.status === 'accepted' ? 'договорились' : 'отказ'}</i>`}</div>`).join('')
         : `<div class="tr-sub">${r.active ? 'Ждём предложений водителей — пришлём в бот.' : 'Запрос закрыт'}</div>`}
       ${r.active ? `<div class="acts"><button class="btn sm" data-trreqdel="${r.id}">Снять запрос</button></div>` : ''}</div>`).join('');
@@ -1717,14 +1720,14 @@ function trRender() {
       + (reqs ? `<div class="lbl"><span>Мои запросы «ищу машину»</span></div>${reqs}<div class="lbl"><span>Брони</span></div>` : '');
     h += st.my_bookings.length ? st.my_bookings.map(b => `<div class="tr-box"><div class="tr-row"><b>${esc(b.from)} → ${esc(b.to)}</b><i class="tr-st ${TR_ST[b.status][1]}">${TR_ST[b.status][0]}</i></div>
       <div class="tr-sub">${esc(b.when)} · ${b.seats} мест · ${b.price * b.seats} лей · ${esc(b.driver ? b.driver.name : '')} · ${esc(b.driver ? b.driver.car : '')}</div>
-      ${b.status === 'accepted' ? `<div class="tr-contact">📞 <b>${esc(b.driver_phone || '')}</b>${b.pickup ? ' · посадка: ' + esc(b.pickup) : ''}</div>${trReach(b.driver_phone)}` : ''}
+      ${b.status === 'accepted' ? `<div class="tr-contact">📞 <b>${esc(b.driver_phone || '')}</b>${b.pickup ? ' · посадка: ' + esc(b.pickup) : ''}</div>${trReach(b.driver_phone, b.driver_tg)}` : ''}
       <div class="acts">${b.status === 'accepted' ? `<button class="btn y sm" data-trmap="${b.id}">🗺 Где водитель</button><button class="btn sm" data-trrev="${b.id}">${b.my_stars ? '★'.repeat(b.my_stars) : '⭐ Отзыв'}</button>` : ''}
         ${['pending', 'accepted'].includes(b.status) ? `<button class="btn sm" data-trcancel="${b.id}">Отменить</button>` : ''}</div></div>`).join('')
       : `<div class="empty"><b>Броней пока нет</b>Найдите машину во вкладке «Поездки».</div>`;
   } else if (TR.tab === 'admin') {
     const s = st.stats || {};
     h = ((st.waiting || []).length ? `<div class="lbl"><span>⏰ Водители не отвечают на заявки</span></div>` + st.waiting.map(w => `<div class="tr-box tr-req"><b>${esc(w.route)} · ${esc(w.when)}</b>
-      <div class="tr-sub">${w.mins} мин без ответа · ${esc(w.passenger || '')} · мест: ${w.seats}</div><div class="tr-sub">🚐 ${esc(w.driver || '')} · ${esc(w.car || '')} · 📞 ${esc(w.phone || '')}</div>${trReach(w.phone)}</div>`).join('') : '') + `<div class="tiles"><div class="tile"><div class="n">${s.drivers || 0}</div><div class="l">водителей с профилем</div></div><div class="tile"><div class="n">${s.unverified || 0}</div><div class="l">ждут проверки</div></div>
+      <div class="tr-sub">${w.mins} мин без ответа · ${esc(w.passenger || '')} · мест: ${w.seats}</div><div class="tr-sub">🚐 ${esc(w.driver || '')} · ${esc(w.car || '')} · 📞 ${esc(w.phone || '')}</div>${trReach(w.phone, w.tg)}</div>`).join('') : '') + `<div class="tiles"><div class="tile"><div class="n">${s.drivers || 0}</div><div class="l">водителей с профилем</div></div><div class="tile"><div class="n">${s.unverified || 0}</div><div class="l">ждут проверки</div></div>
       <div class="tile"><div class="n">${s.bookings || 0}</div><div class="l">броней за 7 дней</div></div><div class="tile"><div class="n">${Math.round((s.turnover || 0) * 0.1)} лей</div><div class="l">было бы 10% за 30 дней (сейчас бесплатно)</div></div></div>
       <div class="lbl"><span>Водители на проверке</span></div>
       ${(st.unverified || []).map(d => `<div class="tr-bk"><div class="t"><b>${esc(d.name)} · ${esc(d.car)}</b><span>📞 ${esc(d.phone)} · фото: ${d.photos}</span></div><button class="btn y sm" data-trver="${d.id}">✓ Проверен</button></div>`).join('') || '<div class="tr-sub">Все проверены</div>'}`;
