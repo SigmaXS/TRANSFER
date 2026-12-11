@@ -330,7 +330,7 @@ def make_app(db: RidesDB, notifier: Notifier) -> web.Application:
     async def health(_request):
         return web.Response(text="ok")
 
-    app = web.Application()
+    app = web.Application(client_max_size=15 * 1024 * 1024)   # фото машины с телефона бывают 3–8 МБ
     from .api import make_api
     make_api(app, db)                       # лента для приложения Taxi Radar
     from .webapp import make_webapp
