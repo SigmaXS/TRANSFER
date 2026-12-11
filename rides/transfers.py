@@ -1,0 +1,561 @@
+"""Трансферы с местами (аналог BlaBlaCar внутри «Попутчиков»): профиль водителя с фото машины и удобствами,
+поездки с ценой за место, бронь через бота (телефон — после «Принять»), отзывы и геопозиция до посадки.
+
+Пока TRANSFERS_PUBLIC != "1", раздел видят и могут пользоваться только админы (ADMIN_CHAT_ID).
+В тестовом режиме админ может бронировать свою же поездку — чтобы пройти весь путь одному.
+"""
+import asyncio
+import html
+import json
+import logging
+import math
+import os
+import re
+import time
+from datetime import datetime
+
+from aiogram import F, Router
+from aiogram.types import (BufferedInputFile, CallbackQuery, InlineKeyboardButton as B, InlineKeyboardMarkup, Message,
+                           WebAppInfo)
+from aiohttp import web
+
+from .posts import WEBAPP_URL
+from .timeparse import TZ
+
+log = logging.getLogger("rides.transfers")
+
+PUBLIC = os.environ.get("TRANSFERS_PUBLIC", "0") == "1"
+ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_CHAT_ID", "1657186014").replace(" ", "").split(",") if x}
+MAX_PHOTOS = 5
+AMENITIES = {"wifi": "Wi-Fi", "ac": "Кондиционер", "bag": "Большой багаж", "parcel": "Посылки", "usb": "Зарядка",
+             "nosmoke": "Не курят", "smoke": "Можно курить", "pets": "Можно с животными", "child": "Детское кресло"}
+BOT = None   # bot.py ставит: нужен веб-части для фото и уведомлений
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS tr_drivers (
+    user_id BIGINT PRIMARY KEY, username TEXT, name TEXT, phone TEXT, car TEXT, plate TEXT, seats INT DEFAULT 4,
+    photos JSONB DEFAULT '[]', amenities JSONB DEFAULT '[]', routes TEXT, about TEXT, contacts JSONB DEFAULT '{}',
+    verified BOOLEAN DEFAULT FALSE, created_at DOUBLE PRECISION, updated_at DOUBLE PRECISION);
+CREATE TABLE IF NOT EXISTS tr_trips (
+    id SERIAL PRIMARY KEY, driver_id BIGINT, frm TEXT, dst TEXT, at DOUBLE PRECISION, seats INT, price INT,
+    pickup TEXT, note TEXT, active BOOLEAN DEFAULT TRUE, created_at DOUBLE PRECISION);
+CREATE TABLE IF NOT EXISTS tr_bookings (
+    id SERIAL PRIMARY KEY, trip_id INT, passenger_id BIGINT, pname TEXT, pphone TEXT, username TEXT, seats INT,
+    msg TEXT, status TEXT DEFAULT 'pending', created_at DOUBLE PRECISION, decided_at DOUBLE PRECISION,
+    review_asked BOOLEAN DEFAULT FALSE);
+CREATE TABLE IF NOT EXISTS tr_reviews (
+    id SERIAL PRIMARY KEY, booking_id INT, from_id BIGINT, to_id BIGINT, role TEXT, stars INT, tags JSONB DEFAULT '[]',
+    text TEXT, at DOUBLE PRECISION, UNIQUE (booking_id, from_id));
+CREATE TABLE IF NOT EXISTS tr_loc (
+    user_id BIGINT PRIMARY KEY, lat DOUBLE PRECISION, lon DOUBLE PRECISION, at DOUBLE PRECISION, until DOUBLE PRECISION);
+"""
+
+
+def allowed(uid: int) -> bool:
+    return PUBLIC or uid in ADMIN_IDS
+
+
+def _j(v, d):
+    if v is None:
+        return d
+    return json.loads(v) if isinstance(v, str) else v
+
+
+def km(a_lat, a_lon, b_lat, b_lon) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(a_lat), math.radians(b_lat)
+    dp, dl = p2 - p1, math.radians(b_lon - a_lon)
+    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(h))
+
+
+class TrDB:
+    def __init__(self, pool):
+        self.pool = pool
+
+    async def init(self):
+        async with self.pool.acquire() as c:
+            await c.execute(SCHEMA)
+
+    async def rating(self, uid: int) -> dict:
+        r = await self.pool.fetchrow("SELECT round(avg(stars)::numeric, 1) AS avg, count(*) AS n FROM tr_reviews "
+                                     "WHERE to_id=$1 AND stars IS NOT NULL", uid)
+        trips = await self.pool.fetchval(
+            "SELECT count(*) FROM tr_bookings b JOIN tr_trips t ON t.id=b.trip_id WHERE t.driver_id=$1 "
+            "AND b.status='accepted' AND t.at < $2", uid, time.time())
+        return {"rating": float(r["avg"]) if r["avg"] is not None else None, "reviews": r["n"], "trips": trips}
+
+    async def driver(self, uid: int) -> dict | None:
+        r = await self.pool.fetchrow("SELECT * FROM tr_drivers WHERE user_id=$1", uid)
+        if not r:
+            return None
+        d = dict(r)
+        d["photos"] = _j(d["photos"], [])
+        d["amenities"] = _j(d["amenities"], [])
+        d["contacts"] = _j(d["contacts"], {})
+        d.update(await self.rating(uid))
+        return d
+
+    async def save_driver(self, uid: int, username: str | None, p: dict):
+        now = time.time()
+        await self.pool.execute(
+            """INSERT INTO tr_drivers (user_id, username, name, phone, car, plate, seats, amenities, routes, about,
+                   contacts, created_at, updated_at)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11::jsonb,$12,$12)
+               ON CONFLICT (user_id) DO UPDATE SET username=$2, name=$3, phone=$4, car=$5, plate=$6, seats=$7,
+                   amenities=$8::jsonb, routes=$9, about=$10, contacts=$11::jsonb, updated_at=$12""",
+            uid, username, p["name"], p["phone"], p["car"], p["plate"], p["seats"], json.dumps(p["amenities"]),
+            p["routes"], p["about"], json.dumps(p["contacts"]), now)
+
+    async def set_photos(self, uid: int, photos: list):
+        await self.pool.execute("UPDATE tr_drivers SET photos=$2::jsonb, updated_at=$3 WHERE user_id=$1",
+                                uid, json.dumps(photos), time.time())
+
+    async def free_seats(self, trip: dict) -> int:
+        taken = await self.pool.fetchval("SELECT COALESCE(sum(seats),0) FROM tr_bookings WHERE trip_id=$1 "
+                                         "AND status='accepted'", trip["id"])
+        return max(0, trip["seats"] - taken)
+
+    async def trip(self, tid: int) -> dict | None:
+        r = await self.pool.fetchrow("SELECT * FROM tr_trips WHERE id=$1", tid)
+        return dict(r) if r else None
+
+    async def booking(self, bid: int) -> dict | None:
+        r = await self.pool.fetchrow("SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.price, t.pickup FROM tr_bookings b "
+                                     "JOIN tr_trips t ON t.id=b.trip_id WHERE b.id=$1", bid)
+        return dict(r) if r else None
+
+
+def trip_when(ts: float) -> str:
+    d = datetime.fromtimestamp(ts, TZ)
+    today = datetime.now(TZ).date()
+    day = "сегодня" if d.date() == today else "завтра" if (d.date() - today).days == 1 else d.strftime("%d.%m")
+    return f"{day}, {d:%H:%M}"
+
+
+def booking_kb(bid: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[B(text="✅ Принять", callback_data=f"tr:acc:{bid}"),
+                                                  B(text="✖️ Отказать", callback_data=f"tr:dec:{bid}")]])
+
+
+def app_kb(text="🚐 Открыть трансферы", view="tr") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[B(text=text, web_app=WebAppInfo(url=f"{WEBAPP_URL}?v={view}"))]])
+
+
+LIVE_HELP = ("📍 <b>Покажите, где вы</b> — до посадки вас будет видно на карте в приложении.\n"
+             "📎 Скрепка → «Геопозиция» → «Транслировать геопозицию» (на 1 час). Выключить можно в любой момент.")
+
+
+async def decide(tr: TrDB, bid: int, uid: int, accept: bool) -> tuple[bool, str]:
+    b = await tr.booking(bid)
+    if not b or b["driver_id"] != uid:
+        return False, "Бронь не найдена"
+    if b["status"] != "pending":
+        return False, "Уже решено"
+    if accept:
+        trip = await tr.trip(b["trip_id"])
+        if await tr.free_seats(trip) < b["seats"]:
+            return False, "Мест уже не хватает"
+    await tr.pool.execute("UPDATE tr_bookings SET status=$2, decided_at=$3 WHERE id=$1",
+                          bid, "accepted" if accept else "declined", time.time())
+    d = await tr.driver(b["driver_id"]) or {}
+    route = html.escape(f"{b['frm']} → {b['dst']}, {trip_when(b['at'])}")
+    try:
+        if accept:
+            await BOT.send_message(
+                b["passenger_id"],
+                f"✅ <b>{html.escape(d.get('name') or 'Водитель')} подтвердил бронь</b>\n{route} · мест: {b['seats']}\n\n"
+                f"🚘 {html.escape(d.get('car') or '')}\n📞 <b>{html.escape(d.get('phone') or '')}</b>\n"
+                + (f"📍 Посадка: {html.escape(b['pickup'])}\n" if b.get("pickup") else "")
+                + f"💰 {b['price'] * b['seats']} лей водителю при посадке\n\n{LIVE_HELP}",
+                parse_mode="HTML", reply_markup=app_kb("🗺 Где водитель", "tr"))
+            await BOT.send_message(
+                b["driver_id"],
+                f"✅ Бронь принята: <b>{html.escape(b['pname'] or 'пассажир')}</b> · 📞 {html.escape(b['pphone'] or '')}"
+                f"\n{route} · мест: {b['seats']}\n\n{LIVE_HELP}", parse_mode="HTML",
+                reply_markup=app_kb("🗺 Где пассажир", "tr"))
+        else:
+            await BOT.send_message(b["passenger_id"], f"😕 Водитель не может взять вас: {route}.\n"
+                                   "Посмотрите другие машины 👇", reply_markup=app_kb())
+    except Exception as e:  # noqa: BLE001
+        log.info("decide notify: %s", e)
+    return True, "ok"
+
+
+# ---------------- бот: кнопки «Принять/Отказать», геопозиция, оценки ----------------
+router = Router(name="transfers")
+
+
+@router.callback_query(F.data.startswith("tr:acc:") | F.data.startswith("tr:dec:"))
+async def cb_decide(cb: CallbackQuery, rides_db):
+    tr = TrDB(rides_db.pool)
+    ok, msg = await decide(tr, int(cb.data.split(":")[2]), cb.from_user.id, cb.data.startswith("tr:acc:"))
+    await cb.answer("Готово" if ok else msg)
+    if ok:
+        try:
+            await cb.message.edit_reply_markup(reply_markup=None)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+@router.callback_query(F.data.startswith("tr:rv:"))
+async def cb_review(cb: CallbackQuery, rides_db):
+    _, _, bid, stars = cb.data.split(":")
+    tr = TrDB(rides_db.pool)
+    b = await tr.booking(int(bid))
+    uid = cb.from_user.id
+    if not b or uid not in (b["driver_id"], b["passenger_id"]):
+        return await cb.answer("Бронь не найдена")
+    to_id = b["passenger_id"] if uid == b["driver_id"] else b["driver_id"]
+    role = "driver" if to_id == b["driver_id"] else "passenger"
+    await tr.pool.execute(
+        "INSERT INTO tr_reviews (booking_id, from_id, to_id, role, stars, at) VALUES ($1,$2,$3,$4,$5,$6) "
+        "ON CONFLICT (booking_id, from_id) DO UPDATE SET stars=$5, at=$6", b["id"], uid, to_id, role, int(stars), time.time())
+    await cb.answer("Спасибо!")
+    try:
+        await cb.message.edit_text(cb.message.html_text + f"\n\n{'⭐' * int(stars)} — спасибо! Пару слов можно дописать "
+                                   "в приложении.", parse_mode="HTML", reply_markup=app_kb("✍️ Дописать отзыв", "tr"))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+async def _save_loc(msg: Message, rides_db):
+    if not msg.location or not msg.from_user:
+        return
+    loc = msg.location
+    until = (msg.date.timestamp() + loc.live_period) if loc.live_period else time.time() + 600
+    first = await rides_db.pool.fetchval("SELECT user_id FROM tr_loc WHERE user_id=$1 AND until > $2",
+                                         msg.from_user.id, time.time()) is None
+    await rides_db.pool.execute(
+        "INSERT INTO tr_loc (user_id, lat, lon, at, until) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (user_id) DO UPDATE "
+        "SET lat=$2, lon=$3, at=$4, until=GREATEST(tr_loc.until, $5)", msg.from_user.id, loc.latitude, loc.longitude,
+        time.time(), until)
+    return first
+
+
+@router.message(F.location)
+async def got_location(msg: Message, rides_db):
+    if await _save_loc(msg, rides_db) and allowed(msg.from_user.id):
+        live = bool(msg.location.live_period)
+        await msg.answer("📍 Геопозиция получена — по вашей брони её видно на карте."
+                         + ("" if live else "\nЧтобы точка двигалась, включите «Транслировать геопозицию»."),
+                         reply_markup=app_kb("🗺 Открыть карту", "tr"))
+
+
+@router.edited_message(F.location)
+async def moved_location(msg: Message, rides_db):
+    await _save_loc(msg, rides_db)
+
+
+async def review_loop(rides_db) -> None:
+    """Раз в 10 минут: через 3 часа после поездки спросить обоих — звёзды водителю и пассажиру."""
+    while True:
+        await asyncio.sleep(600)
+        try:
+            if not 9 <= datetime.now(TZ).hour < 22:
+                continue
+            rows = await rides_db.pool.fetch(
+                "SELECT b.id FROM tr_bookings b JOIN tr_trips t ON t.id=b.trip_id WHERE b.status='accepted' "
+                "AND NOT b.review_asked AND t.at < $1", time.time() - 3 * 3600)
+            tr = TrDB(rides_db.pool)
+            for r in rows:
+                await rides_db.pool.execute("UPDATE tr_bookings SET review_asked=TRUE WHERE id=$1", r["id"])
+                b = await tr.booking(r["id"])
+                d = await tr.driver(b["driver_id"]) or {}
+                route = html.escape(f"{b['frm']} → {b['dst']}")
+                stars = lambda: InlineKeyboardMarkup(inline_keyboard=[[  # noqa: E731
+                    B(text=f"{n}⭐", callback_data=f"tr:rv:{b['id']}:{n}") for n in range(1, 6)]])
+                for uid, text in ((b["passenger_id"], f"👋 Как доехали с <b>{html.escape(d.get('name') or 'водителем')}</b>"
+                                   f" ({html.escape(d.get('car') or '')}), {route}?\nОцените водителя:"),
+                                  (b["driver_id"], f"👋 Как прошла поездка {route} с пассажиром "
+                                   f"<b>{html.escape(b['pname'] or '')}</b>?\nОцените пассажира:")):
+                    try:
+                        await BOT.send_message(uid, text, parse_mode="HTML", reply_markup=stars())
+                    except Exception as e:  # noqa: BLE001
+                        log.info("review ask %s: %s", uid, e)
+                await asyncio.sleep(0.2)
+        except Exception as e:  # noqa: BLE001
+            log.warning("review_loop: %s", e)
+
+
+# ---------------- API Mini App: /app/api/tr/* ----------------
+def make_transfers(app: web.Application, db, auth, body) -> None:
+    tr = TrDB(db.pool)
+
+    async def user_ok(request) -> dict:
+        user = await auth(request)
+        if not allowed(user["id"]):
+            raise web.HTTPForbidden(text='{"error":"Раздел пока в тесте"}', content_type="application/json")
+        return user
+
+    def card(d: dict) -> dict:
+        return {"id": d["user_id"], "name": d.get("name"), "car": d.get("car"), "verified": d.get("verified"),
+                "photos": len(d.get("photos") or []), "amenities": d.get("amenities") or [],
+                "rating": d.get("rating"), "reviews": d.get("reviews"), "trips": d.get("trips")}
+
+    async def trip_out(t: dict, drivers: dict) -> dict:
+        d = drivers.get(t["driver_id"])
+        if d is None:
+            d = drivers[t["driver_id"]] = await tr.driver(t["driver_id"]) or {"user_id": t["driver_id"]}
+        return {"id": t["id"], "from": t["frm"], "to": t["dst"], "at": t["at"], "when": trip_when(t["at"]),
+                "seats": t["seats"], "free": await tr.free_seats(t), "price": t["price"], "pickup": t["pickup"],
+                "note": t["note"], "driver": card(d)}
+
+    async def booking_out(b: dict, uid: int) -> dict:
+        d = await tr.driver(b["driver_id"]) or {}
+        mine_review = await tr.pool.fetchval("SELECT stars FROM tr_reviews WHERE booking_id=$1 AND from_id=$2", b["id"], uid)
+        out = {"id": b["id"], "trip_id": b["trip_id"], "from": b["frm"], "to": b["dst"], "when": trip_when(b["at"]),
+               "at": b["at"], "seats": b["seats"], "price": b["price"], "status": b["status"], "msg": b["msg"],
+               "driver": card(d) if d else None, "passenger": b["pname"], "my_stars": mine_review,
+               "i_am_driver": b["driver_id"] == uid, "i_am_passenger": b["passenger_id"] == uid}
+        if b["status"] == "accepted":
+            out["driver_phone"] = d.get("phone")
+            out["passenger_phone"] = b["pphone"]
+            out["pickup"] = b["pickup"]
+        return out
+
+    async def state(request):
+        user = await user_ok(request)
+        uid, now = user["id"], time.time()
+        drivers: dict = {}
+        trips = [dict(r) for r in await tr.pool.fetch(
+            "SELECT * FROM tr_trips WHERE active AND at > $1 ORDER BY at LIMIT 100", now - 3600)]
+        feed = [await trip_out(t, drivers) for t in trips]
+        me = await tr.driver(uid)
+        my_trips = []
+        for t in [dict(r) for r in await tr.pool.fetch(
+                "SELECT * FROM tr_trips WHERE driver_id=$1 AND active AND at > $2 ORDER BY at", uid, now - 6 * 3600)]:
+            o = await trip_out(t, drivers)
+            o["bookings"] = [await booking_out(dict(b), uid) for b in await tr.pool.fetch(
+                "SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.price, t.pickup FROM tr_bookings b JOIN tr_trips t "
+                "ON t.id=b.trip_id WHERE b.trip_id=$1 AND b.status IN ('pending','accepted') ORDER BY b.id", t["id"])]
+            my_trips.append(o)
+        mine = [await booking_out(dict(b), uid) for b in await tr.pool.fetch(
+            "SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.price, t.pickup FROM tr_bookings b JOIN tr_trips t "
+            "ON t.id=b.trip_id WHERE b.passenger_id=$1 AND t.at > $2 ORDER BY t.at DESC LIMIT 30", uid, now - 7 * 86400)]
+        out = {"public": PUBLIC, "admin": uid in ADMIN_IDS, "amenities": AMENITIES, "feed": feed, "my_trips": my_trips,
+               "my_bookings": mine, "driver": None}
+        if me:
+            out["driver"] = {k: me.get(k) for k in ("name", "phone", "car", "plate", "seats", "amenities", "routes",
+                                                    "about", "verified", "rating", "reviews", "trips")}
+            out["driver"]["photos"] = len(me["photos"])
+        if uid in ADMIN_IDS:
+            out["stats"] = dict(await tr.pool.fetchrow(
+                "SELECT (SELECT count(*) FROM tr_drivers) drivers, (SELECT count(*) FROM tr_drivers WHERE NOT verified) "
+                "unverified, (SELECT count(*) FROM tr_bookings WHERE created_at > $1) bookings, "
+                "(SELECT COALESCE(sum(b.seats*t.price),0) FROM tr_bookings b JOIN tr_trips t ON t.id=b.trip_id "
+                "WHERE b.status='accepted' AND b.created_at > $2) turnover", now - 7 * 86400, now - 30 * 86400))
+            out["unverified"] = [{"id": r["user_id"], "name": r["name"], "car": r["car"], "phone": r["phone"],
+                                  "photos": len(_j(r["photos"], []))} for r in await tr.pool.fetch(
+                "SELECT * FROM tr_drivers WHERE NOT verified ORDER BY created_at DESC LIMIT 20")]
+        return web.json_response(out)
+
+    async def driver_save(request):
+        user = await user_ok(request)
+        b = await body(request)
+        txt = lambda k, n=80: str(b.get(k) or "").strip()[:n]  # noqa: E731
+        p = {"name": txt("name", 40), "phone": re.sub(r"[^\d+ ]", "", txt("phone", 20)).strip(), "car": txt("car"),
+             "plate": txt("plate", 12), "routes": txt("routes", 200), "about": txt("about", 300),
+             "seats": max(1, min(20, int(b.get("seats") or 4))),
+             "amenities": [a for a in (b.get("amenities") or []) if a in AMENITIES],
+             "contacts": {c: bool((b.get("contacts") or {}).get(c)) for c in ("viber", "whatsapp", "telegram")}}
+        if not p["name"] or not p["phone"] or not p["car"]:
+            return web.json_response({"error": "Укажите имя, телефон и машину"}, status=400)
+        await tr.save_driver(user["id"], user.get("username"), p)
+        return web.json_response({"ok": True})
+
+    async def photo_add(request):
+        user = await user_ok(request)
+        d = await tr.driver(user["id"])
+        if not d:
+            return web.json_response({"error": "Сначала сохраните профиль водителя"}, status=400)
+        if len(d["photos"]) >= MAX_PHOTOS:
+            return web.json_response({"error": f"Не больше {MAX_PHOTOS} фото"}, status=400)
+        reader = await request.multipart()
+        part = await reader.next()
+        data = await part.read(decode=False) if part else b""
+        if not data or len(data) > 10 * 1024 * 1024:
+            return web.json_response({"error": "Фото не загрузилось (до 10 МБ)"}, status=400)
+        # фото храним в Telegram: отправляем водителю в чат бота и запоминаем file_id
+        m = await BOT.send_photo(user["id"], BufferedInputFile(data, "car.jpg"),
+                                 caption="📸 Фото добавлено в ваш профиль водителя")
+        d["photos"].append(m.photo[-1].file_id)
+        await tr.set_photos(user["id"], d["photos"])
+        return web.json_response({"ok": True, "photos": len(d["photos"])})
+
+    async def photo_del(request):
+        user = await user_ok(request)
+        d = await tr.driver(user["id"])
+        i = int(request.match_info["i"])
+        if d and 0 <= i < len(d["photos"]):
+            d["photos"].pop(i)
+            await tr.set_photos(user["id"], d["photos"])
+        return web.json_response({"ok": True})
+
+    PHOTO_CACHE: dict = {}
+
+    async def photo(request):
+        uid, i = int(request.match_info["uid"]), int(request.match_info["i"])
+        key = (uid, i)
+        d = await tr.driver(uid)
+        if not d or not 0 <= i < len(d["photos"]):
+            raise web.HTTPNotFound()
+        fid = d["photos"][i]
+        if PHOTO_CACHE.get(key, (None,))[0] != fid:
+            f = await BOT.get_file(fid)
+            buf = await BOT.download_file(f.file_path)
+            PHOTO_CACHE[key] = (fid, buf.read())
+            if len(PHOTO_CACHE) > 300:
+                PHOTO_CACHE.pop(next(iter(PHOTO_CACHE)))
+        return web.Response(body=PHOTO_CACHE[key][1], content_type="image/jpeg",
+                            headers={"Cache-Control": "public, max-age=86400"})
+
+    async def driver_view(request):
+        await user_ok(request)
+        uid = int(request.match_info["uid"])
+        d = await tr.driver(uid)
+        if not d:
+            raise web.HTTPNotFound()
+        reviews = [{"stars": r["stars"], "text": r["text"], "tags": _j(r["tags"], []), "name": r["pname"],
+                    "at": r["at"]} for r in await tr.pool.fetch(
+            "SELECT r.*, b.pname FROM tr_reviews r JOIN tr_bookings b ON b.id=r.booking_id WHERE r.to_id=$1 "
+            "AND r.role='driver' ORDER BY r.at DESC LIMIT 30", uid)]
+        return web.json_response({**card(d), "routes": d.get("routes"), "about": d.get("about"),
+                                  "seats": d.get("seats"), "reviews_list": reviews})
+
+    async def trip_add(request):
+        user = await user_ok(request)
+        d = await tr.driver(user["id"])
+        if not d:
+            return web.json_response({"error": "Сначала заполните профиль водителя"}, status=400)
+        b = await body(request)
+        frm, dst = str(b.get("from") or "").strip()[:40], str(b.get("to") or "").strip()[:40]
+        try:
+            at = datetime.strptime(f"{b.get('date')} {b.get('time')}", "%Y-%m-%d %H:%M").replace(tzinfo=TZ).timestamp()
+            price, seats = int(b.get("price") or 0), int(b.get("seats") or 0)
+        except (TypeError, ValueError):
+            return web.json_response({"error": "Проверьте дату, время, цену и места"}, status=400)
+        if not frm or not dst or price <= 0 or not 1 <= seats <= 20 or at < time.time() - 3600:
+            return web.json_response({"error": "Заполните откуда, куда, дату, время, цену и места"}, status=400)
+        tid = await tr.pool.fetchval(
+            "INSERT INTO tr_trips (driver_id, frm, dst, at, seats, price, pickup, note, created_at) "
+            "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id", user["id"], frm, dst, at, seats, price,
+            str(b.get("pickup") or "").strip()[:80], str(b.get("note") or "").strip()[:200], time.time())
+        return web.json_response({"ok": True, "id": tid})
+
+    async def trip_del(request):
+        user = await user_ok(request)
+        await tr.pool.execute("UPDATE tr_trips SET active=FALSE WHERE id=$1 AND driver_id=$2",
+                              int(request.match_info["id"]), user["id"])
+        return web.json_response({"ok": True})
+
+    async def book(request):
+        user = await user_ok(request)
+        b = await body(request)
+        t = await tr.trip(int(b.get("trip_id") or 0))
+        if not t or not t["active"]:
+            return web.json_response({"error": "Поездка не найдена"}, status=404)
+        if t["driver_id"] == user["id"] and PUBLIC:
+            return web.json_response({"error": "Это ваша поездка"}, status=400)
+        seats = max(1, min(8, int(b.get("seats") or 1)))
+        if await tr.free_seats(t) < seats:
+            return web.json_response({"error": "Столько свободных мест нет"}, status=400)
+        name = str(b.get("name") or user.get("first_name") or "").strip()[:40]
+        phone = re.sub(r"[^\d+ ]", "", str(b.get("phone") or "")).strip()[:20]
+        if not phone:
+            return web.json_response({"error": "Укажите телефон — водитель получит его после «Принять»"}, status=400)
+        msg = str(b.get("msg") or "").strip()[:300]
+        bid = await tr.pool.fetchval(
+            "INSERT INTO tr_bookings (trip_id, passenger_id, pname, pphone, username, seats, msg, created_at) "
+            "VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id", t["id"], user["id"], name, phone, user.get("username"),
+            seats, msg, time.time())
+        try:
+            await BOT.send_message(
+                t["driver_id"],
+                f"🙋 <b>Новая заявка на {seats} мест(а)</b>\n{html.escape(t['frm'])} → {html.escape(t['dst'])}, "
+                f"{trip_when(t['at'])}\n👤 {html.escape(name or 'пассажир')}"
+                + (f"\n💬 «{html.escape(msg)}»" if msg else "")
+                + f"\n💰 {t['price'] * seats} лей\n\nТелефон пассажира придёт после «Принять».",
+                parse_mode="HTML", reply_markup=booking_kb(bid))
+        except Exception as e:  # noqa: BLE001
+            log.info("book notify: %s", e)
+        return web.json_response({"ok": True, "id": bid})
+
+    async def booking_act(request):
+        user = await user_ok(request)
+        bid = int(request.match_info["id"])
+        a = (await body(request)).get("action")
+        if a in ("accept", "decline"):
+            ok, msg = await decide(tr, bid, user["id"], a == "accept")
+            return web.json_response({"ok": ok, "error": None if ok else msg}, status=200 if ok else 400)
+        if a == "cancel":
+            b = await tr.booking(bid)
+            if b and b["passenger_id"] == user["id"] and b["status"] in ("pending", "accepted"):
+                await tr.pool.execute("UPDATE tr_bookings SET status='cancelled', decided_at=$2 WHERE id=$1", bid, time.time())
+                try:
+                    await BOT.send_message(b["driver_id"], f"↩️ Пассажир {html.escape(b['pname'] or '')} отменил бронь: "
+                                           f"{html.escape(b['frm'])} → {html.escape(b['dst'])}, {trip_when(b['at'])}")
+                except Exception:  # noqa: BLE001
+                    pass
+            return web.json_response({"ok": True})
+        return web.json_response({"error": "?"}, status=400)
+
+    async def review(request):
+        user = await user_ok(request)
+        b = await body(request)
+        bk = await tr.booking(int(b.get("booking_id") or 0))
+        uid = user["id"]
+        if not bk or uid not in (bk["driver_id"], bk["passenger_id"]) or bk["status"] != "accepted":
+            return web.json_response({"error": "Бронь не найдена"}, status=404)
+        to_id = bk["passenger_id"] if uid == bk["driver_id"] else bk["driver_id"]
+        role = "driver" if to_id == bk["driver_id"] else "passenger"
+        stars = max(1, min(5, int(b.get("stars") or 5)))
+        tags = [str(t)[:30] for t in (b.get("tags") or [])][:6]
+        await tr.pool.execute(
+            "INSERT INTO tr_reviews (booking_id, from_id, to_id, role, stars, tags, text, at) VALUES "
+            "($1,$2,$3,$4,$5,$6::jsonb,$7,$8) ON CONFLICT (booking_id, from_id) DO UPDATE SET stars=$5, tags=$6::jsonb, "
+            "text=$7, at=$8", bk["id"], uid, to_id, role, stars, json.dumps(tags, ensure_ascii=False),
+            str(b.get("text") or "").strip()[:500], time.time())
+        return web.json_response({"ok": True})
+
+    async def loc(request):
+        user = await user_ok(request)
+        bk = await tr.booking(int(request.match_info["id"]))
+        uid = user["id"]
+        if not bk or uid not in (bk["driver_id"], bk["passenger_id"]) or bk["status"] != "accepted":
+            return web.json_response({"error": "Бронь не найдена"}, status=404)
+        now = time.time()
+
+        async def point(u):
+            r = await tr.pool.fetchrow("SELECT * FROM tr_loc WHERE user_id=$1 AND until > $2", u, now)
+            return {"lat": r["lat"], "lon": r["lon"], "ago": int(now - r["at"])} if r else None
+        drv, pas = await point(bk["driver_id"]), await point(bk["passenger_id"])
+        eta = None
+        if drv and pas:
+            dist = km(drv["lat"], drv["lon"], pas["lat"], pas["lon"]) * 1.3   # по дорогам примерно на треть длиннее
+            eta = {"km": round(dist, 1), "min": max(1, round(dist / 40 * 60))}
+        return web.json_response({"driver": drv, "passenger": pas, "eta": eta, "i_am_driver": uid == bk["driver_id"]})
+
+    async def verify(request):
+        user = await auth(request)
+        if user["id"] not in ADMIN_IDS:
+            raise web.HTTPForbidden()
+        uid = int(request.match_info["uid"])
+        await tr.pool.execute("UPDATE tr_drivers SET verified=$2 WHERE user_id=$1", uid,
+                              (await body(request)).get("verified", True) is not False)
+        return web.json_response({"ok": True})
+
+    r = app.router
+    r.add_get("/app/api/tr/state", state)
+    r.add_post("/app/api/tr/driver", driver_save)
+    r.add_post("/app/api/tr/photo", photo_add)
+    r.add_route("DELETE", "/app/api/tr/photo/{i:\\d+}", photo_del)
+    r.add_get("/app/tr/photo/{uid:\\d+}/{i:\\d+}", photo)
+    r.add_get("/app/api/tr/driver/{uid:\\d+}", driver_view)
+    r.add_post("/app/api/tr/trip", trip_add)
+    r.add_route("DELETE", "/app/api/tr/trip/{id:\\d+}", trip_del)
+    r.add_post("/app/api/tr/book", book)
+    r.add_post("/app/api/tr/booking/{id:\\d+}", booking_act)
+    r.add_post("/app/api/tr/review", review)
+    r.add_get("/app/api/tr/loc/{id:\\d+}", loc)
+    r.add_post("/app/api/tr/verify/{uid:\\d+}", verify)

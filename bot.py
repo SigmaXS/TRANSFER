@@ -17,6 +17,7 @@ from rides.posts import WEBAPP_URL
 from rides.ingest import run_server
 from rides.web import poll_sites
 import rides.webapp as webapp_mod
+import rides.transfers as transfers_mod
 
 # Всё берётся из переменных окружения (Railway → Variables). Токен в коде не храним.
 TOKEN = os.environ.get("BOT_TOKEN", "").strip()
@@ -76,6 +77,8 @@ async def main():
     pool = await asyncpg.create_pool(DATABASE_URL, min_size=1, max_size=5)
     rides_db = RidesDB(pool)
     await rides_db.init()
+    await transfers_mod.TrDB(pool).init()
+    transfers_mod.BOT = bot
     try:  # разбор объявлений мог измениться — поправить уже сохранённые
         log.info("Переразобрано объявлений: %s", await rides_db.reparse_live())
     except Exception as e:  # noqa: BLE001
@@ -92,13 +95,14 @@ async def main():
 
     webapp_mod.WATCHER = watcher   # экран «Источники» в админ-панели
     dp = Dispatcher(storage=MemoryStorage(), rides_db=rides_db, notifier=notifier, watcher=watcher)
+    dp.include_router(transfers_mod.router)   # раньше общего: геопозиция и кнопки броней
     dp.include_router(rides_router)
     await setup_profile(bot)
 
     await run_server(rides_db, notifier)  # приём заявок с телефона (Viber)
     tasks = [dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types()), poll_sites(rides_db), daily_digest(bot, rides_db), notifier.window_digests(),
              webapp_mod.autopost_loop(rides_db, notifier), webapp_mod.chat_backfill(rides_db, notifier),
-             webapp_mod.feedback_loop(rides_db, notifier)]
+             webapp_mod.feedback_loop(rides_db, notifier), transfers_mod.review_loop(rides_db)]
     if watcher:
         tasks.append(client.run_until_disconnected())
     await asyncio.gather(*tasks)

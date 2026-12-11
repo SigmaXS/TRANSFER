@@ -868,3 +868,5 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
     app.router.add_get("/app/api/admin/sources", sources)
     app.router.add_get("/app/api/admin/polls", admin_polls)
     app.router.add_post("/app/api/admin/poll", admin_poll_new)
+    from .transfers import make_transfers
+    make_transfers(app, db, auth, body)        # трансферы с местами (пока только для админов)
