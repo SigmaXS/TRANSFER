@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS tr_loc (
 ALTER TABLE tr_trips ADD COLUMN IF NOT EXISTS dropoff TEXT;
 ALTER TABLE tr_trips ADD COLUMN IF NOT EXISTS stops JSONB DEFAULT '[]';
 ALTER TABLE tr_drivers ADD COLUMN IF NOT EXISTS phone_ok BOOLEAN DEFAULT FALSE;
+ALTER TABLE tr_drivers ADD COLUMN IF NOT EXISTS vtype TEXT;   -- car — попутчик (легковая), bus — бус
 ALTER TABLE tr_bookings ADD COLUMN IF NOT EXISTS reminded INT DEFAULT 0;
 CREATE TABLE IF NOT EXISTS tr_requests (
     id SERIAL PRIMARY KEY, passenger_id BIGINT, pname TEXT, pphone TEXT, username TEXT, frm TEXT, dst TEXT, day TEXT,
@@ -179,12 +180,12 @@ class TrDB:
         now = time.time()
         await self.pool.execute(
             """INSERT INTO tr_drivers (user_id, username, name, phone, car, plate, seats, amenities, routes, about,
-                   contacts, created_at, updated_at)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11::jsonb,$12,$12)
+                   contacts, created_at, updated_at, vtype)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11::jsonb,$12,$12,$13)
                ON CONFLICT (user_id) DO UPDATE SET username=$2, name=$3, phone=$4, car=$5, plate=$6, seats=$7,
-                   amenities=$8::jsonb, routes=$9, about=$10, contacts=$11::jsonb, updated_at=$12""",
+                   amenities=$8::jsonb, routes=$9, about=$10, contacts=$11::jsonb, updated_at=$12, vtype=$13""",
             uid, username, p["name"], p["phone"], p["car"], p["plate"], p["seats"], json.dumps(p["amenities"]),
-            p["routes"], p["about"], json.dumps(p["contacts"]), now)
+            p["routes"], p["about"], json.dumps(p["contacts"]), now, p["vtype"])
 
     async def set_photos(self, uid: int, photos: list):
         await self.pool.execute("UPDATE tr_drivers SET photos=$2::jsonb, updated_at=$3 WHERE user_id=$1",
@@ -517,7 +518,8 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         return {"id": d["user_id"], "name": d.get("name"), "car": d.get("car"), "verified": d.get("verified"),
                 "photos": len(d.get("photos") or []), "amenities": d.get("amenities") or [],
                 "rating": d.get("rating"), "reviews": d.get("reviews"), "trips": d.get("trips"),
-                "phone_ok": bool(d.get("phone_ok")), "regular": bool(d.get("regular"))}
+                "phone_ok": bool(d.get("phone_ok")), "regular": bool(d.get("regular")),
+                "vtype": d.get("vtype") or ("bus" if (d.get("seats") or 4) >= 6 else "car")}
 
     async def trip_out(t: dict, drivers: dict) -> dict:
         d = drivers.get(t["driver_id"])
@@ -633,6 +635,7 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
              "seats": max(1, min(20, int(b.get("seats") or 4))),
              "amenities": [a for a in (b.get("amenities") or []) if a in AMENITIES],
              "contacts": {c: bool((b.get("contacts") or {}).get(c)) for c in ("viber", "whatsapp", "telegram")}}
+        p["vtype"] = b.get("vtype") if b.get("vtype") in ("car", "bus") else ("bus" if p["seats"] >= 6 else "car")
         if not p["name"] or not p["phone"] or not p["car"]:
             return web.json_response({"error": "Укажите имя, телефон и машину"}, status=400)
         await tr.save_driver(user["id"], user.get("username"), p)

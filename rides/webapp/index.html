@@ -276,6 +276,11 @@ a{color:inherit;text-decoration:none}
 .tr-now i svg{width:24px;height:24px}
 .tr-now b{display:block;font-size:16px}.tr-now span{font-size:13px;color:var(--mut)}
 .tr-when{display:flex;gap:6px;flex-wrap:wrap}
+.tr-blur{filter:blur(7px);user-select:none;opacity:.8}
+.tr-vt{display:inline-flex;gap:4px;align-items:center;font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px;background:#ffffff14;color:var(--tx);margin-right:6px}
+.tr-kinds{display:flex;gap:6px;overflow-x:auto;margin:10px 0 4px;scrollbar-width:none}
+.tr-kinds .chip{flex:0 0 auto}
+.tr-khint{font-size:12.5px;color:var(--mut);margin:0 2px 10px}
 </style>
 </head>
 <body>
@@ -1680,10 +1685,14 @@ const trTrust = d => { const a = []; if (d.verified) a.push('<span>✓ пров�
 // связаться: «Позвонить» + значки Telegram (в приоритете), Viber, WhatsApp — без подписей
 const trReach = (ph, u) => ph || u ? `<div class="tr-reach">${ph ? `<button class="btn sm" data-act="call" data-ph="${esc(ph)}">📞 Позвонить</button>` : ''}<button class="btn sm tr-ic" aria-label="Telegram" ${u ? `data-act="tg" data-u="${esc(u)}"` : `data-act="tgph" data-ph="${esc(ph)}"`}>${IC_TG}</button>${ph ? `<button class="btn sm tr-ic" aria-label="Viber" data-act="viber" data-ph="${esc(ph)}">${IC_VB}</button><button class="btn sm tr-ic" aria-label="WhatsApp" data-act="wa" data-ph="${esc(ph)}">${IC_WA}</button>` : ''}</div>` : '';
 const trDate = d => { const pad = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` };
+
+// тип машины: попутчик (легковая) собирается быстрее — 2–3 человека и едет; бус ждёт, пока наберёт людей
+const TR_VT = { car: ['🚗 Попутчик', 'Быстрее всего: 2–3 человека — и едет'], bus: ['🚐 Бус', 'Едет по расписанию, ждёт, пока наберёт людей'] };
+const trVt = t => (t.driver && t.driver.vtype) === 'bus' ? 'bus' : 'car';
 function trCard(t) {
   return `<button class="tr-card" data-trtrip="${t.id}">
-    <div class="tr-row"><b class="tr-route"><x-t>${esc(t.from)}</x-t> → <x-t>${esc(t.to)}</x-t></b><b class="tr-price">${t.price} лей</b></div>
-    ${(t.stops || []).length ? `<div class="tr-via">через ${t.stops.map(esc).join(', ')}</div>` : ''}
+    <div class="tr-row"><b class="tr-route"><x-t>${esc(t.from)}</x-t> → <x-t>${esc(t.to)}</x-t></b><b class="tr-price tr-blur" aria-label="Цена — в поездке">${t.price > 999 ? '1000' : '000'} лей</b></div>
+    <div class="tr-via">${TR_VT[trVt(t)][0]}${(t.stops || []).length ? ` · через ${t.stops.map(esc).join(', ')}` : ''}</div>
     <div class="tr-row tr-sub"><span><x-t>${esc(t.when)}</x-t>${t.pickup ? ' · ' + esc(t.pickup) : ''}</span><span>за место · свободно ${t.free} из ${t.seats}</span></div>
     <div class="tr-drv">${t.driver.photos ? `<img src="${trPhoto(t.driver.id, 0)}" alt="">` : carArt(t.driver.car)}
       <div class="t"><b><x-t>${esc(t.driver.name || 'Водитель')}</x-t></b><span><x-t>${esc(t.driver.car || '')}</x-t></span></div>
@@ -1691,7 +1700,7 @@ function trCard(t) {
     ${trTrust(t.driver)}<div class="tr-ams">${amChips(t.driver.amenities, TR.st.amenities)}</div></button>`;
 }
 function trFeedList() {
-  const q = TR.q, list = TR.st.feed.filter(t => trServes(t, q.from, q.to) && trDayOk(t) && (q.from || q.to || q.driver || trDirOk(t)) && (!q.driver || t.driver.id === q.driver));
+  const q = TR.q, list = TR.st.feed.filter(t => trServes(t, q.from, q.to) && trDayOk(t) && (!q.kind || trVt(t) === q.kind) && (q.from || q.to || q.driver || trDirOk(t)) && (!q.driver || t.driver.id === q.driver));
   return list.length ? list.map(trCard).join('')
     : `<div class="empty"><b>${q.from || q.to || q.day ? 'По этому маршруту машин пока нет' : 'Пока нет поездок'}</b>Оставьте запрос «Ищу машину» — водители, которые едут так, предложат место и цену.</div>`;
 }
@@ -1871,6 +1880,8 @@ function trRender() {
     h = `<div class="tr-search"><datalist id="tr-cities">${trCities().map(c => `<option value="${c}">`).join('')}</datalist>
         <div class="tr-sf"><div class="col"><input id="trs-from" list="tr-cities" placeholder="🔵 Откуда" value="${esc(q.from)}"><input id="trs-to" list="tr-cities" placeholder="🟡 Куда" value="${esc(q.to)}"></div><button class="tr-swap" id="trs-swap" aria-label="Поменять местами">⇅</button></div>
         <div class="tr-days">${[['', 'Любой день'], ['today', 'Сегодня'], ['tomorrow', 'Завтра']].map(([k, l]) => `<button class="chip tog ${q.day === k ? 'on' : ''}" data-trday="${k}">${l}</button>`).join('')}<input type="date" id="trs-date" class="chip ${/^\d{4}/.test(q.day) ? 'on' : ''}" value="${/^\d{4}/.test(q.day) ? q.day : ''}"></div></div>
+      <div class="tr-kinds">${[['', 'Все'], ['car', TR_VT.car[0]], ['bus', TR_VT.bus[0]], ['now', '⚡ Трансфер']].map(([k, l]) => `<button class="chip tog ${(q.kind || '') === k ? 'on' : ''}" ${k === 'now' ? 'data-trnow' : `data-trkind="${k}"`}>${l}</button>`).join('')}</div>
+      <div class="tr-khint">${q.kind ? TR_VT[q.kind][1] : 'Нужно срочно — «⚡ Трансфер»: машина только под вас, сразу'}</div>
       ${q.driver ? `<div class="chips" style="margin-bottom:10px"><button class="chip on" data-trnodrv>Только <x-t>${esc(q.driverName || 'этот водитель')}</x-t> ✕</button></div>` : ''}
       ${q.from && q.to ? `<button class="btn ${subbed ? '' : 'y'} sm" data-trsub style="width:100%;margin-bottom:10px">${subbed ? '🔔 Подписка включена — пришлём новые машины' : `🔔 Сообщать о новых машинах <x-t>${esc(q.from)}</x-t> → <x-t>${esc(q.to)}</x-t>`}</button>` : ''}
       ${TR.role !== 'driver' ? '<button class="tr-ask" id="tr-ask">🙋 Не нашли? «Ищу машину» — водители предложат сами</button>' : ''}
@@ -1938,6 +1949,8 @@ function trDriverForm() {
   $('#o-tr').innerHTML = trShell(`<div class="tr-box"><b style="font-size:17px">Профиль водителя</b>
     <div class="field"><label>Имя</label><input id="trf-name" value="${esc(d.name || '')}"></div>
     <div class="field"><label>Телефон (пассажир получит после «Принять»)</label><input id="trf-phone" type="tel" value="${esc(d.phone || '')}"></div>
+    <div class="lbl"><span>Что у вас</span></div>
+    <div class="tr-me" id="trf-vt">${[['car', '🚗 Легковая · попутчик'], ['bus', '🚐 Бус']].map(([k, l]) => `<button data-vt="${k}" class="${(d.vtype || ((d.seats || 4) >= 6 ? 'bus' : 'car')) === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="field"><label>Машина</label><input id="trf-car" placeholder="Mercedes Vito, серебристый" value="${esc(d.car || '')}"></div>
     <div class="qh"><div class="field"><label>Номер (необязательно)</label><input id="trf-plate" value="${esc(d.plate || '')}"></div><div class="field"><label>Мест для пассажиров</label><input id="trf-seats" type="number" min="1" max="20" value="${d.seats || 4}"></div></div>
     <div class="field"><label>Постоянные маршруты</label><input id="trf-routes" placeholder="Одесса ⇄ Кишинёв, Одесса ⇄ Тирасполь" value="${esc(d.routes || '')}"></div>
@@ -1946,12 +1959,13 @@ function trDriverForm() {
     <div class="field"><label>О себе</label><input id="trf-about" placeholder="Вожу 10 лет, помогу на границе" value="${esc(d.about || '')}"></div>
     <button class="btn y big" id="trf-save" style="width:100%">💾 Сохранить</button>
     <p class="tr-sub">Фото машины добавите после сохранения — до 5 штук.</p></div>`);
+  $('#trf-vt').onclick = e => { const b = e.target.closest('[data-vt]'); if (!b) return; haptic(); $$('#trf-vt [data-vt]').forEach(x => x.classList.toggle('on', x === b)) };
   $('#trf-am').onclick = e => { const b = e.target.closest('[data-am]'); if (!b) return; haptic();
     if (b.dataset.am === 'smoke' || b.dataset.am === 'nosmoke') $$('#trf-am [data-am="smoke"],#trf-am [data-am="nosmoke"]').forEach(x => x !== b && x.classList.remove('on'));
     b.classList.toggle('on') };
   $('#trf-save').onclick = async () => {
     const v = id => $('#trf-' + id).value.trim();
-    try { await api('tr/driver', { method: 'POST', body: { name: v('name'), phone: v('phone'), car: v('car'), plate: v('plate'), seats: +v('seats'), routes: v('routes'), about: v('about'),
+    try { await api('tr/driver', { method: 'POST', body: { name: v('name'), phone: v('phone'), car: v('car'), plate: v('plate'), seats: +v('seats'), routes: v('routes'), about: v('about'), vtype: ($('#trf-vt .on') || {}).dataset ? $('#trf-vt .on').dataset.vt : '',
       amenities: $$('#trf-am .on').map(b => b.dataset.am), contacts: { viber: true, whatsapp: true, telegram: true } } }); haptic('heavy'); toast('✅ Профиль сохранён'); TR.tab = 'prof'; trLoad() } catch (e) { toast(e.message) }
   };
 }
@@ -2055,6 +2069,7 @@ $('#o-tr').onclick = async e => {
   let x;
   if ((x = g('[data-trrole]'))) trSetRole(x.dataset.trrole);
   else if ((x = g('[data-trnow]'))) trNowForm();
+  else if ((x = g('[data-trkind]'))) { haptic(); TR.q.kind = x.dataset.trkind; trRender() }
   else if ((x = g('[data-trnw]'))) { haptic(); TR.nowWhen = x.dataset.trnw; $$('[data-trnw]').forEach(b => b.classList.toggle('on', b === x)); const w = $('#trn-wa'); if (w) $('#o-tr').dispatchEvent(new Event('input')) }
   else if ((x = g('[data-trtab]'))) { haptic(); TR.tab = x.dataset.trtab; TR.view = null; trRender(); $('#o-tr').scrollTop = 0 }
   else if ((x = g('[data-trday]'))) { haptic(); TR.q.day = x.dataset.trday; trRender() }
