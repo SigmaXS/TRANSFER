@@ -304,6 +304,57 @@ a{color:inherit;text-decoration:none}
 .tr-src{font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap}
 .tr-gtext{font-size:13px;color:var(--tx2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;margin:4px 0}
 .tr-pop{margin-top:8px}.tr-pop .chip{font-size:12.5px}
+
+/* MI Transfer */
+#o-tr{background:radial-gradient(ellipse 110% 340px at 15% 0,#16375a,transparent),#081422}
+#o-tr .tr-hero{padding:18px 16px 38px;border:0;border-radius:24px;background:linear-gradient(112deg,#102342,var(--h2));isolation:isolate}
+#o-tr[data-night="1"] .tr-hero{background:linear-gradient(115deg,#101c32,#1b3960)}
+#o-tr .tr-hero b{letter-spacing:-.5px;text-shadow:none;max-width:55%}
+#o-tr .tr-hero span{max-width:78%;line-height:1.4}
+#o-tr .tr-lang{top:13px;right:82px;padding:6px 9px}
+#o-tr .tr-flag{top:36%}
+.mi-line{position:absolute;left:0;bottom:0;width:100%;height:36px;pointer-events:none}
+#o-tr :is(.tr-search,.tr-card,.tr-box){background:linear-gradient(145deg,#182e46,#102236);border:1px solid #ffffff1c;box-shadow:0 8px 22px #020a142b;border-radius:21px;padding:15px}
+#o-tr .tr-sf input{background:#09192a;border-color:#ffffff12;font-weight:600;min-height:46px}
+#o-tr .tr-swap{background:#ffce16;color:#101f31;font-weight:800}
+#o-tr .tr-pop{display:grid;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:max-content;scroll-snap-type:x proximity}
+#o-tr .tr-pop button{scroll-snap-align:start}
+#o-tr :is(.tr-pop,.tr-days,.tr-kinds) button{min-height:38px}
+#o-tr .tr-route{text-shadow:none;letter-spacing:-.35px;overflow-wrap:anywhere}
+#o-tr .tr-ask{border:1px solid #ffce1645;background:#ffce1612;color:#ffe189}
+#o-tr .tr-nav{background:#0d1c2efa;border-color:#ffffff16;box-shadow:0 -8px 24px #03091433}
+#o-tr .tr-nav .on i{background:#ffce1620}
+#o-tr button:focus-visible{outline:2px solid #ffce16;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ #o-tr button{transition:scale .14s ease,background-color .18s}
+ #o-tr button:active{scale:.965}
+ #o-tr .mi-line circle{animation:miRide 1.15s ease-out both}
+ #o-tr .tr-nav .on i{animation:miLift .28s ease-out}
+ #o-tr #tr-list>.tr-card:nth-child(-n+5){animation:miLift .32s backwards}
+ #o-tr #tr-list>.tr-card:nth-child(2){animation-delay:45ms}
+ #o-tr #tr-list>.tr-card:nth-child(3){animation-delay:90ms}
+ #o-tr #tr-list>.tr-card:nth-child(n+4){animation-delay:135ms}
+ #o-tr[data-mi-change] > :is(.tr-search,.tr-box,.tr-card,.tr-bk){animation:miLift .26s}
+ #o-tr[data-mi-swap] .tr-swap{animation:miTurn .32s}
+ #o-tr[data-mi-swap] #trs-from{animation:miLift .25s}
+ #o-tr[data-mi-swap] #trs-to{animation:miDown .25s}
+}
+@keyframes miTurn{from{rotate:-180deg}}
+@keyframes miLift{from{translate:0 10px;opacity:.45}to{translate:0 0;opacity:1}}
+@keyframes miRide{from{transform:translateX(-228px)}}
+@keyframes miDown{from{translate:0 -10px;opacity:.45}}
+
+#o-tr .tr-bolt{border-radius:50%;animation:none}
+#o-tr .tr-bolt::after{background:linear-gradient(145deg,#fff673,#ffda00 40%,#ff9000 95%);box-shadow:inset 0 0 0 1.5px #fff773,0 0 15px #ffbe0066,0 5px 12px #0004}
+#o-tr .tr-bolt::before{inset:-23px;mask:none;-webkit-mask:none;background:radial-gradient(circle,#ffb300aa 26%,#ffad0055 44%,transparent 71%);pointer-events:none;animation:none}
+#o-tr .tr-bolt svg path{fill:#081d35;stroke:#081d35}
+@media(prefers-reduced-motion:no-preference){
+ #o-tr .tr-bolt{animation:miFloat 2.8s ease-in-out infinite}
+ #o-tr .tr-bolt::before{animation:miGlow 2.8s ease-in-out infinite}
+}
+@keyframes miFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes miGlow{0%,100%{opacity:.67;transform:scale(.92)}50%{opacity:1;transform:scale(1.1)}}
+#o-tr .tr-bolt:active{scale:.94;animation-play-state:paused}
 </style>
 </head>
 <body>
@@ -1865,7 +1916,7 @@ function trDirScreen(again) {
   if (drv) opts.push(['all', 'Все направления', 'Покажу все запросы и поездки']);
   const paint = () => $$('#tr-dirs [data-trdir]').forEach(b => b.classList.toggle('on', sel.has(b.dataset.trdir)));
   $('#o-tr').dataset.dir = 'ua';
-  $('#o-tr').innerHTML = `<div class="tr-hero"><div class="tr-flag"></div><button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>${drv ? 'Куда вы возите?' : 'Куда едете?'}</b><span>${drv ? 'Можно выбрать несколько — пришлём запросы пассажиров по ним' : 'Покажу машины по вашему направлению'}</span></div>
+  $('#o-tr').innerHTML = `<div class="tr-hero"><svg class="mi-line" viewBox="0 0 360 36" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff1" d="M0 30Q60 -12 145 25T295 17L360 2V36H0Z"/><path stroke="#ffffff80" stroke-width="2" stroke-dasharray="5 5" d="M0 23H360"/><circle cx="274" cy="23" r="6" fill="#ffda56" stroke="#fff" stroke-width="2"/></svg><div class="tr-flag"></div><button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>${drv ? 'Куда вы возите?' : 'Куда едете?'}</b><span>${drv ? 'Можно выбрать несколько — пришлём запросы пассажиров по ним' : 'Покажу машины по вашему направлению'}</span></div>
     <div class="tr-role" id="tr-dirs">${opts.map(([k, t, sub]) => `<button data-trdir="${k}"><span class="fl ${k}"></span><div><b>${t}</b><span>${sub}</span></div></button>`).join('')}</div>
     ${drv ? '<button class="btn y big" id="tr-dirs-ok" style="width:100%;margin-top:14px">Готово</button>' : ''}
     <p class="tr-sub" style="margin-top:10px">Поменять можно в любой момент в профиле.</p>`;
@@ -1927,14 +1978,14 @@ function trShell(inner) {
   if (st.admin) tabs.push(['admin', '🛠', 'Админ']);
   const sub = drv ? 'Я водитель · ищу пассажиров' : 'Я пассажир · ищу машину';
   $('#o-tr').dataset.dir = trTheme(); trNight();
-  return `<div class="tr-hero"><div class="tr-flag"></div><button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>Трансферы</b><span>${trDirName()} · ${sub}</span>${st.public ? '' : '<em>Тест · видят только админы</em>'}</div>${inner}
+  return `<div class="tr-hero"><svg class="mi-line" viewBox="0 0 360 36" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff1" d="M0 30Q60 -12 145 25T295 17L360 2V36H0Z"/><path stroke="#ffffff80" stroke-width="2" stroke-dasharray="5 5" d="M0 23H360"/><circle cx="274" cy="23" r="6" fill="#ffda56" stroke="#fff" stroke-width="2"/></svg><div class="tr-flag"></div><button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>Трансферы</b><span>${trDirName()} · ${sub}</span>${st.public ? '' : '<em>Тест · видят только админы</em>'}</div>${inner}
     ${!drv && ['feed', 'mine'].includes(TR.tab) && !inner.includes('id="tr-back"') ? `<button class="tr-bolt" data-trnow aria-label="Уехать сейчас">${IC_BOLT}</button>` : ''}
     <nav class="tr-nav">${tabs.map(([k, ic, l]) => `<button data-trtab="${k}" class="${TR.tab === k ? 'on' : ''}"><i>${ic}</i>${l}${badge[k] ? `<span class="n">${badge[k]}</span>` : ''}</button>`).join('')}</nav>`;
 }
 function trNight() { const h = new Date().getHours(); $('#o-tr').dataset.night = h >= 21 || h < 6 ? '1' : '' }
 function trRoleScreen() {
   trNight();
-  $('#o-tr').innerHTML = `<div class="tr-hero"><div class="tr-flag"></div><button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>Трансферы</b><span>Украина ↔ Молдова · свободные места в машинах</span></div>
+  $('#o-tr').innerHTML = `<div class="tr-hero"><svg class="mi-line" viewBox="0 0 360 36" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff1" d="M0 30Q60 -12 145 25T295 17L360 2V36H0Z"/><path stroke="#ffffff80" stroke-width="2" stroke-dasharray="5 5" d="M0 23H360"/><circle cx="274" cy="23" r="6" fill="#ffda56" stroke="#fff" stroke-width="2"/></svg><div class="tr-flag"></div><button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>Трансферы</b><span>Украина ↔ Молдова · свободные места в машинах</span></div>
     <div class="tr-box" style="background:none;border:0;padding:4px 2px"><b style="font-size:20px">Кто вы?</b><span class="tr-sub">Выберите — потом можно поменять в профиле.</span></div>
     <div class="tr-role"><button data-trrole="passenger"><i>🧳</i><div><b>Я пассажир</b><span>Ищу машину — бронирую место у водителя</span></div></button>
       <button data-trrole="driver" class="y"><i>🚐</i><div><b>Я водитель</b><span>Ищу пассажиров — публикую поездку и свободные места</span></div></button></div>`;
@@ -2026,7 +2077,11 @@ function trRender() {
       <div class="lbl"><span>Водители на проверке</span></div>
       ${(st.unverified || []).map(d => `<div class="tr-bk"><div class="t"><b><x-t>${esc(d.name)}</x-t> · <x-t>${esc(d.car)}</x-t></b><span>📞 <x-t>${esc(d.phone)}</x-t> · фото: ${d.photos}</span></div><button class="btn y sm" data-trver="${d.id}">✓ Проверен</button></div>`).join('') || '<div class="tr-sub">Все проверены</div>'}` + report;
   }
-  $('#o-tr').innerHTML = trShell(h);
+  const panel = $('#o-tr');
+  panel.removeAttribute('data-mi-swap');
+  panel.toggleAttribute('data-mi-change', panel.dataset.miTab !== TR.tab);
+  panel.dataset.miTab = TR.tab;
+  panel.innerHTML = trShell(h);
   if (TR.tab === 'feed') trBindSearch();
 }
 
@@ -2184,7 +2239,7 @@ $('#o-tr').onclick = async e => {
   else if ((x = g('[data-trrvdel]'))) { const id = x.dataset.trrvdel; const go = async () => { try { await api('tr/admin/review/' + id, { method: 'DELETE' }); toast('🗑 Удалено'); trTrip(TR.tripId) } catch (e) { toast(e.message) } }; if (tg && tg.showConfirm) tg.showConfirm('Удалить отзыв?', ok => ok && go()); else go() }
   else if ((x = g('[data-trtab]'))) { haptic(); TR.tab = x.dataset.trtab; TR.view = null; trRender(); $('#o-tr').scrollTop = 0 }
   else if ((x = g('[data-trday]'))) { haptic(); TR.q.day = TR.q.day === x.dataset.trday ? '' : x.dataset.trday; trRender() }
-  else if (g('#trs-swap')) { haptic(); const q = TR.q; [q.from, q.to] = [$('#trs-to').value, $('#trs-from').value]; trRender() }
+  else if (g('#trs-swap')) { haptic(); const q = TR.q; [q.from, q.to] = [$('#trs-to').value, $('#trs-from').value]; trRender(); $('#o-tr').setAttribute('data-mi-swap', '') }
   else if (g('#tr-ask')) { haptic(); trReqForm() }
   else if (g('#tr-dir-edit')) { haptic(); trDirScreen(true) }
   else if ((x = g('[data-trlang]'))) { setLang(x.dataset.trlang); trRender() }
