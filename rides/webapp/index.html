@@ -355,6 +355,79 @@ a{color:inherit;text-decoration:none}
 @keyframes miFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 @keyframes miGlow{0%,100%{opacity:.67;transform:scale(.92)}50%{opacity:1;transform:scale(1.1)}}
 #o-tr .tr-bolt:active{scale:.94;animation-play-state:paused}
+#o-tr .tr-hero{padding:14px 12px 21px;min-height:110px;background:linear-gradient(125deg,#0c284c,var(--h2) 64%,#66bcff)}
+#o-tr .tr-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071f40bb,transparent 88%);z-index:-1;pointer-events:none}
+#o-tr .tr-hero span,#o-tr .tr-hero em{max-width:59%;text-shadow:0 1px 4px #001833}
+#o-tr .tr-hero b{max-width:72%;overflow-wrap:anywhere}
+#o-tr .tr-lang{right:12px;top:9px}
+.mi-hills,.mi-auto{position:absolute;pointer-events:none;z-index:-2;bottom:0;right:0;width:100%;height:100%}
+.mi-auto{z-index:0;right:3%;bottom:7%;width:35%;height:auto;overflow:visible}
+.mi-beam{display:none}
+#o-tr[data-night="1"] .mi-beam{display:block}
+#o-tr[data-night="1"] .mi-hills{filter:brightness(.55)}
+#o-tr[data-dusk="1"] .tr-hero{background:linear-gradient(135deg,#142649,#824977,#ffa95e)}
+.mi-icon{width:21px;height:21px;vertical-align:middle;flex:none}
+.mi-profile,.mi-admin{overflow-wrap:anywhere}
+.mi-person{display:flex;align-items:center;gap:13px;font-size:19px}
+.mi-face{position:relative;flex:none;background:linear-gradient(145deg,#447fba,#183867);width:56px;height:56px;border-radius:50%;display:grid;place-items:center;overflow:hidden;border:1px solid #ffffff45}
+.mi-face img{position:absolute;width:100%;height:100%;object-fit:cover;inset:0}
+.mi-profile .tr-me,.mi-tabs{background:#132c46;border-radius:16px;padding:4px;gap:3px;display:flex;margin-bottom:12px}
+.mi-profile .tr-me button,.mi-tabs button{flex:1;min-width:0;border:none;background:none;padding:11px 2px;color:#deebff;font-weight:600;font-size:13px;border-radius:12px}
+.mi-profile .tr-me .on,.mi-tabs [aria-pressed=true],#o-tr .mi-profile #tr-edit,#o-tr .mi-profile .tr-now{background:linear-gradient(115deg,#ffe23a,#ffc015);color:#08182c}
+.mi-profile .tr-row{flex-wrap:wrap}
+.mi-profile .tr-row .tr-me{margin:0}
+.mi-profile .tr-now{justify-content:center;padding:7px}
+.mi-profile .tr-now span{display:none}
+.mi-profile .tr-now i{box-shadow:none;background:none}
+.mi-profile .tr-now path{fill:#10213c;stroke:#10213c}
+.mi-profile .tr-photos{scroll-snap-type:x mandatory;max-width:100%}
+.mi-profile .tr-ph{width:87%;height:auto;aspect-ratio:1.9;scroll-snap-align:start}
+.mi-profile .tr-ph.tr-add{width:100%;height:62px;border:1px dashed #7197bf}
+.mi-profile .tr-ph button{width:34px;height:34px}
+.mi-profile .tr-wait{color:#ffbf66}
+.mi-check{background:#1984ff;color:white;display:inline-grid;place-items:center;border-radius:50%;width:20px;height:20px;font-size:14px}
+.mi-action,.mi-profile summary{display:flex;gap:10px;align-items:center;padding:15px 12px;width:100%;text-align:left;background:#152c45;border:1px solid #ffffff17;color:#eef6ff;border-radius:15px;margin-bottom:8px;font-size:15px;cursor:pointer}
+.mi-action span{flex:1}
+.mi-action svg,.mi-profile summary svg{color:#ffda31}
+.mi-action b{background:#183f43;color:#79e8b6;padding:3px 10px;border-radius:12px}
+.mi-action .hot{background:#ffc26c;color:#0f2134}
+.mi-action[data-mi-page="3"] .hot{background:#ff8181}
+.mi-profile summary:after{content:"＋";margin-left:auto}
+.mi-profile details[open] summary:after{content:"−"}
+.mi-profile summary::-webkit-details-marker{display:none}
+.mi-admin .tiles,.mi-profile .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;grid-auto-rows:1fr;margin:10px 0}
+.mi-admin .tile,.mi-profile .tile{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:94px;text-align:left;border:1px solid #ffffff18;background:#142b44;border-radius:16px;padding:13px}
+.mi-admin .tile .n,.mi-profile .tile .n{font-size:23px;line-height:1.25;color:#ffdb45}
+.mi-admin .tile .l,.mi-profile .tile .l{color:#cedff4;font-size:13px;margin-top:4px}
+.mi-profile .tile:last-child:nth-child(odd){grid-column:1/-1}
+.mi-admin .tr-bk{margin:8px 0;flex-wrap:wrap}
+.mi-admin .tr-bk .t{min-width:135px}
+.mi-admin .tr-rep :is(th,td){padding:10px 5px;text-align:right;overflow-wrap:normal}
+.mi-admin .tr-rep :first-child:is(th,td){text-align:left;min-width:110px}
+.mi-admin .lbl{height:auto;white-space:normal}
+.mi-page[hidden]{display:none}
+#o-tr .tr-start:before{content:"";display:block;width:64px;margin:0 auto 12px;height:20px;border:2px dashed #789bbc;border-width:0 0 2px 2px;border-radius:0 0 0 18px;transform:skewX(-30deg)}
+@media(max-width:389px){.mi-tabs{display:grid;grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:no-preference){
+.mi-auto{animation:miCruise 4s ease-in-out infinite}
+.mi-dash{animation:miRoad 1.4s linear infinite}
+.mi-rim{animation:miWheel 2s linear infinite}
+.mi-page,.mi-profile,#tr-view,.mi-profile details[open] .tr-box{animation:miLift .23s}
+}
+@keyframes miCruise{50%{transform:translate(-4px,-1px)}}
+@keyframes miRoad{to{stroke-dashoffset:-32}}
+@keyframes miWheel{to{transform:rotate(-360deg)}}
+
+.mi-admin .tr-gallery{flex:0 0 100%;min-width:0}
+.mi-admin .tr-gallery img{width:78%;height:145px}
+#o-tr .tr-hero em{text-shadow:none;align-self:flex-start}
+#o-tr .mi-profile .mi-person{min-width:0;flex-wrap:wrap;text-shadow:none}
+.mi-profile .tr-photos .tr-add:not(:only-child){width:105px;height:auto}
+.mi-admin h3{font-size:17px;margin:18px 0 10px}
+.mi-admin .tiles .tile:last-child:nth-child(odd){grid-column:1/-1}
+.mi-admin .tile .l:first-letter{text-transform:uppercase}
+.mi-profile .tr-photos img{cursor:zoom-in}
+#o-tr .tr-nav{background:#0d1c2e}
 </style>
 </head>
 <body>
@@ -1916,7 +1989,7 @@ function trDirScreen(again) {
   if (drv) opts.push(['all', 'Все направления', 'Покажу все запросы и поездки']);
   const paint = () => $$('#tr-dirs [data-trdir]').forEach(b => b.classList.toggle('on', sel.has(b.dataset.trdir)));
   $('#o-tr').dataset.dir = 'ua';
-  $('#o-tr').innerHTML = `<div class="tr-hero"><svg class="mi-line" viewBox="0 0 360 36" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff1" d="M0 30Q60 -12 145 25T295 17L360 2V36H0Z"/><path stroke="#ffffff80" stroke-width="2" stroke-dasharray="5 5" d="M0 23H360"/><circle cx="274" cy="23" r="6" fill="#ffda56" stroke="#fff" stroke-width="2"/></svg><div class="tr-flag"></div><button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>${drv ? 'Куда вы возите?' : 'Куда едете?'}</b><span>${drv ? 'Можно выбрать несколько — пришлём запросы пассажиров по ним' : 'Покажу машины по вашему направлению'}</span></div>
+  $('#o-tr').innerHTML = `<div class="tr-hero">${miScene()}<button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>${drv ? 'Куда вы возите?' : 'Куда едете?'}</b><span>${drv ? 'Можно выбрать несколько — пришлём запросы пассажиров по ним' : 'Покажу машины по вашему направлению'}</span></div>
     <div class="tr-role" id="tr-dirs">${opts.map(([k, t, sub]) => `<button data-trdir="${k}"><span class="fl ${k}"></span><div><b>${t}</b><span>${sub}</span></div></button>`).join('')}</div>
     ${drv ? '<button class="btn y big" id="tr-dirs-ok" style="width:100%;margin-top:14px">Готово</button>' : ''}
     <p class="tr-sub" style="margin-top:10px">Поменять можно в любой момент в профиле.</p>`;
@@ -1936,14 +2009,69 @@ function trInvite() {
   const u = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
   if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else open(u);
 }
+function miIcon(k) {
+  const paths = {
+    feed:'M3 12l2-6h14l2 6v7h-3v-2H6v2H3z M4 11h16 M6 14h2m8 0h2',
+    mine:'M4 5h16v16H4z M8 3v4m8-4v4M4 10h16m-12 5 3 3 5-5',
+    driver:'M3 12l2-6h14l2 6v7h-3v-2H6v2H3z M4 11h16 M6 14h2m8 0h2',
+    prof:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0z',
+    admin:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 12l3 3 5-6',
+    reqs:'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
+    gift:'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9Q1 8 6 4Q10 2 12 9Q14 2 18 4Q23 8 12 9',
+    bell:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 21h4',
+    lock:'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3M12 14v3'
+  };
+  return '<svg class="mi-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>';
+}
+function miScene(){
+ const wheel = x => `<g transform="translate(${x} 48)"><circle r="10" fill="#071421"/><circle r="6.6" fill="#8292a1"/><path class="mi-rim" stroke="#eff6ff" stroke-width="2" d="M-6 0H6M0-6V6M-4-4L4 4M4-4L-4 4"/></g>`;
+ return `<svg aria-hidden="true" class="mi-hills" viewBox="0 0 400 120" preserveAspectRatio="none">
+ <path fill="#90cffa" opacity=".32" d="M0 90L167 43 198 54 265 18 295 34 349 11 400 25V120H0Z"/>
+ <path fill="#164980" d="M0 99L176 63 212 73 326 28 367 41 400 23V120H0Z"/>
+ <path fill="#0b2a51" d="M0 110Q192 109 400 42V120H0Z"/>
+ <path fill="#274468" d="M78 120Q267 76 400 75V120Z"/><path d="M140 120Q284 89 400 93" fill="none" stroke="#c0d8ed" stroke-width="2" stroke-dasharray="18 14" class="mi-dash"/>
+ </svg><svg class="mi-auto" aria-hidden="true" viewBox="0 0 140 64">
+ <defs><linearGradient id="miPaint" x2="0" y2="1"><stop stop-color="#fff58e"/><stop offset=".47" stop-color="#ffce00"/><stop offset="1" stop-color="#e58a03"/></linearGradient></defs>
+ <ellipse cx="72" cy="56" rx="65" ry="5" fill="#061424" opacity=".6"/>
+ <path fill="url(#miPaint)" d="M4 49L7 35Q10 30 39 26L60 12Q69 8 92 10L118 24 132 28 136 44 130 50H6Z"/>
+ <path fill="#10283f" stroke="#f6b600" d="M45 26L64 13H76L73 25ZM79 13H92L111 24H77Z"/>
+ <path stroke="#4a7193" stroke-width="2" d="M51 24L65 15H74M81 15H91L103 22"/>
+ <path d="M6 38L22 40 18 47H5M71 30h7m23 0h6" stroke="#493c1f" stroke-width="2" fill="#142333"/>
+ <path fill="#fff" d="M8 34L30 31 22 37Z"/><path fill="#ff4a37" d="M122 28l10 2 1 5h-8Z"/>
+ <path d="M42 45H99" stroke="#b87803" stroke-width="2"/>${wheel(33)}${wheel(111)}
+ <path class="mi-beam" d="M12 34L-47 38 -43 55 14 37Z" fill="#fff8bf" opacity=".46"/>
+ </svg>`;
+}
+function miIdentity(name){
+ const photo=tg?.initDataUnsafe?.user?.photo_url;
+ const initials=String(name||'').trim().split(/\s+/).slice(0,2).map(x=>Array.from(x)[0]).join('').toUpperCase();
+ return `<span class="mi-face" data-notr>${esc(initials)}${photo && photo.startsWith('https://') ? `<img src="${esc(photo)}" referrerpolicy="no-referrer" alt="">` : ''}</span>`;
+}
+function miText(ru,ro,uk){return ({ro,uk})[I18N.lang]||ru}
+function miAdmin(st, summary, drivers, analytics, waiting, urgent){
+ const names=[miText('Обзор','Sumar','Огляд'),miText('Водители','Șoferi','Водії'),miText('Аналитика','Analiză','Аналітика'),miText('Заявки','Cereri','Заявки')];
+ const count=(st.waiting||[]).length, checks=st.stats?.unverified ?? (st.unverified||[]).length;
+ const f=st.report?.funnel||{};
+ const jump=(i,icon,title,n)=>`<button class="mi-action" data-mi-page="${i}">${miIcon(icon)}<span>${title}</span><b class="${n?'hot':''}">${n}</b> ›</button>`;
+ const metrics=[[f.searchers,'искали'],[f.bookings,'брони'],[f.confirmed,miText('Подтверждено','Confirmate','Підтверджено')],[f.urgent,'⚡ уехать сейчас']];
+ const overview=jump(3,'bell',miText('Без ответа','Fără răspuns','Без відповіді'),count)+jump(1,'admin','Водители на проверке',checks)
+ +'<h3>📊 Отчёт · 30 дней</h3><div class="tiles">'+metrics.map(([n,l])=>`<div class="tile"><div class="n">${n||0}</div><div class="l">${l}</div></div>`).join('')+'</div>';
+ const missing=(st.report?.missing||[]).slice(0,3);
+ const routes=missing.length ? '<h3>'+miText('Маршруты без машин','Rute fără mașini','Маршрути без авто')+'</h3><div class="tr-box">'+missing.map(r=>`<div class="tr-row"><x-t>${esc(r.frm)} → ${esc(r.dst)}</x-t><b>${r.n}</b></div>`).join('')+'</div>' : '';
+ const pages=[overview+routes,drivers,analytics+summary,waiting+urgent||'<div class="empty">Пока нет данных</div>'];
+ const active=TR.miPage||0;
+ return `<div class="mi-admin"><div class="mi-tabs">${names.map((n,i)=>`<button data-mi-page="${i}" aria-pressed="${active===i}">${n}</button>`).join('')}</div>${pages.map((p,i)=>`<div class="mi-page" ${i===active?'':'hidden'}>${p}</div>`).join('')}</div>`;
+}
+
+
 function trSettings() {
   const st = TR.st, inv = st.invite || {}, lang = I18N.lang;
-  return `<div class="lbl"><span>🎁 Приглашения</span></div>
+  return `<details><summary>${miIcon("gift")} Приглашения</summary>
     <div class="tr-box tr-hl tr-inv"><b style="font-size:18px">Пригласите ${TR.role === 'driver' ? 'водителей и пассажиров' : 'друзей и водителей'}</b>
       <span class="tr-sub">Считаем всех, кто пришёл по вашей ссылке. Скоро за приглашения — бонусы${TR.role === 'driver' ? ', скидка на комиссию' : ''} и приоритет.</span>
       <div class="tiles"><div class="tile"><div class="n">${inv.invited || 0}</div><div class="l">пришли по ссылке</div></div><div class="tile"><div class="n">${inv.drivers || 0}</div><div class="l">из них водители</div></div><div class="tile"><div class="n">${inv.rides || 0}</div><div class="l">их поездок</div></div></div>
       <button class="btn y big" id="tr-invite" style="width:100%">📨 Пригласить</button>
-      <button class="btn sm" id="tr-invcopy" style="align-self:center">Скопировать ссылку</button></div>
+      <button class="btn sm" id="tr-invcopy" style="align-self:center">Скопировать ссылку</button></div></details>
     <div class="lbl"><span>Настройки</span></div>
     ${TR.role === 'driver' && st.driver ? `<div class="tr-box"><div class="tr-row"><b>🛣 Мои маршруты</b><button class="btn sm y" id="tr-rtadd">＋ Добавить</button></div>
       ${trMyRoutes().map(([a, b], i) => `<div class="tr-row"><span><x-t>${esc(a)}</x-t> ⇄ <x-t>${esc(b)}</x-t></span><button class="btn sm" data-trrtdel="${i}" aria-label="Удалить">✕</button></div>`).join('') || '<div class="tr-sub">Добавьте маршруты — заявки по ним будут наверху, и пришлём их в бот.</div>'}</div>` : ''}
@@ -1978,21 +2106,21 @@ function trShell(inner) {
   if (st.admin) tabs.push(['admin', '🛠', 'Админ']);
   const sub = drv ? 'Я водитель · ищу пассажиров' : 'Я пассажир · ищу машину';
   $('#o-tr').dataset.dir = trTheme(); trNight();
-  return `<div class="tr-hero"><svg class="mi-line" viewBox="0 0 360 36" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff1" d="M0 30Q60 -12 145 25T295 17L360 2V36H0Z"/><path stroke="#ffffff80" stroke-width="2" stroke-dasharray="5 5" d="M0 23H360"/><circle cx="274" cy="23" r="6" fill="#ffda56" stroke="#fff" stroke-width="2"/></svg><div class="tr-flag"></div><button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>Трансферы</b><span>${trDirName()} · ${sub}</span>${st.public ? '' : '<em>Тест · видят только админы</em>'}</div>${inner}
+  return `<div class="tr-hero">${miScene()}<button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>${TR.tab==='prof'?'Профиль':TR.tab==='admin'?miText('Админка','Administrare','Адмінка'):'Трансферы'}</b>${['prof','admin'].includes(TR.tab)?'':`<span>${trDirName()} · ${sub}</span>`}${st.public ? '' : '<em>Тест · видят только админы</em>'}</div>${inner}
     ${!drv && ['feed', 'mine'].includes(TR.tab) && !inner.includes('id="tr-back"') ? `<button class="tr-bolt" data-trnow aria-label="Уехать сейчас">${IC_BOLT}</button>` : ''}
-    <nav class="tr-nav">${tabs.map(([k, ic, l]) => `<button data-trtab="${k}" class="${TR.tab === k ? 'on' : ''}"><i>${ic}</i>${l}${badge[k] ? `<span class="n">${badge[k]}</span>` : ''}</button>`).join('')}</nav>`;
+    <nav class="tr-nav">${tabs.map(([k, ic, l]) => `<button data-trtab="${k}" class="${TR.tab === k ? 'on' : ''}"><i>${miIcon(k)}</i>${l}${badge[k] ? `<span class="n">${badge[k]}</span>` : ''}</button>`).join('')}</nav>`;
 }
-function trNight() { const h = new Date().getHours(); $('#o-tr').dataset.night = h >= 21 || h < 6 ? '1' : '' }
+function trNight() { const h = new Date().getHours(); $('#o-tr').dataset.dusk = h >= 18 && h < 21 ? '1' : ''; $('#o-tr').dataset.night = h >= 21 || h < 6 ? '1' : '' }
 function trRoleScreen() {
   trNight();
-  $('#o-tr').innerHTML = `<div class="tr-hero"><svg class="mi-line" viewBox="0 0 360 36" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff1" d="M0 30Q60 -12 145 25T295 17L360 2V36H0Z"/><path stroke="#ffffff80" stroke-width="2" stroke-dasharray="5 5" d="M0 23H360"/><circle cx="274" cy="23" r="6" fill="#ffda56" stroke="#fff" stroke-width="2"/></svg><div class="tr-flag"></div><button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>Трансферы</b><span>Украина ↔ Молдова · свободные места в машинах</span></div>
+  $('#o-tr').innerHTML = `<div class="tr-hero">${miScene()}<button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>Трансферы</b><span>Украина ↔ Молдова · свободные места в машинах</span></div>
     <div class="tr-box" style="background:none;border:0;padding:4px 2px"><b style="font-size:20px">Кто вы?</b><span class="tr-sub">Выберите — потом можно поменять в профиле.</span></div>
     <div class="tr-role"><button data-trrole="passenger"><i>🧳</i><div><b>Я пассажир</b><span>Ищу машину — бронирую место у водителя</span></div></button>
       <button data-trrole="driver" class="y"><i>🚐</i><div><b>Я водитель</b><span>Ищу пассажиров — публикую поездку и свободные места</span></div></button></div>`;
 }
 function trSetRole(r) {
   TR.role = r; store.set('tr_role', r); haptic('heavy');
-  TR.tab = r === 'driver' ? 'reqs' : 'feed';
+  if (TR.tab !== 'prof' || !document.querySelector('#o-tr .mi-profile')) TR.tab = r === 'driver' ? 'reqs' : 'feed';
   api('tr/prefs', { method: 'POST', body: { role: r } }).catch(() => {});
   trRender();
   if (r === 'driver' && !TR.st.driver) trDriverForm();
@@ -2031,19 +2159,19 @@ function trRender() {
       ${(st.my_bookings || []).length || (st.my_requests || []).length ? `<button class="btn sm" data-trtab="mine" style="width:100%;margin-top:4px">🎫 Мои брони как пассажир</button>` : ''}` : `<div class="tr-box"><b style="font-size:17px">Станьте водителем трансферов</b><p class="tr-sub">Едете в Одессу или в Кишинёв не полным? Добавьте машину — пассажиры забронируют свободные места. Пока бесплатно.</p><button class="btn y big" id="tr-edit" style="width:100%">Заполнить профиль водителя</button></div>`;
   } else if (TR.tab === 'prof') {
     const d = st.driver, pf = (S.me && S.me.profile) || {};
-    h = `<div class="tr-me"><button data-trrole="passenger" class="${TR.role !== 'driver' ? 'on' : ''}">🧳 Я пассажир</button><button data-trrole="driver" class="${TR.role === 'driver' ? 'on' : ''}">🚐 Я водитель</button></div><div style="height:10px"></div>`;
-    if (TR.role === 'driver') h += d ? `<div class="tr-box"><div class="tr-row"><b style="font-size:17px"><x-t>${esc(d.name)}</x-t> ${d.verified ? '' : '<i class="tr-wait">ждёт проверки</i>'}</b><b>${trStars(d)}</b></div>
+    h = `<div class="mi-profile"><div class="tr-me"><button data-trrole="passenger" class="${TR.role !== 'driver' ? 'on' : ''}">Я пассажир</button><button data-trrole="driver" class="${TR.role === 'driver' ? 'on' : ''}">Я водитель</button></div>`;
+    if (TR.role === 'driver') h += d ? `<div class="tr-box"><div class="tr-row"><b class="mi-person">${miIdentity(d.name)}<x-t>${esc(d.name)}</x-t> ${d.verified ? '<span class="mi-check">✓</span>' : '<i class="tr-wait">ждёт проверки</i>'}</b><b>${trStars(d)}</b></div>
         <div class="tr-sub"><x-t>${esc(d.car)}</x-t>${d.plate ? ' · ' + esc(d.plate) : ''} · ${d.trips || 0} поездок · ${d.reviews || 0} отзывов</div>
         ${trTrust(d)}${d.phone_ok ? '' : '<button class="btn sm" id="tr-phone-ok" style="align-self:flex-start">📞 Подтвердить телефон — значок доверия</button>'}
         <div class="tr-photos">${Array.from({ length: d.photos }, (_, i) => `<div class="tr-ph"><img src="${trPhoto(st.me_id || S.me.id, i)}?v=${d.photos}" alt=""><button data-trphdel="${i}" aria-label="Удалить фото">✕</button></div>`).join('')}
           ${d.photos < 5 ? `<label class="tr-ph tr-add">＋ фото<input type="file" accept="image/*" id="tr-file" hidden></label>` : ''}</div>
         <div class="tr-ams">${amChips(d.amenities, st.amenities)}</div>
         <div class="acts"><button class="btn" id="tr-edit">✏️ Изменить профиль и машину</button></div></div>` : `<div class="tr-box"><b style="font-size:17px">Станьте водителем трансферов</b><p class="tr-sub">Едете в Одессу или в Кишинёв не полным? Добавьте машину — пассажиры забронируют свободные места. Пока бесплатно.</p><button class="btn y big" id="tr-edit" style="width:100%">Заполнить профиль водителя</button></div>`;
-    else h += `<div class="tr-box"><b style="font-size:17px"><x-t>${esc(pf.name || S.me.name || 'Пассажир')}</x-t></b>
+    else h += `<div class="tr-box"><b class="mi-person">${miIdentity(pf.name||S.me.name)}<x-t>${esc(pf.name || S.me.name || 'Пассажир')}</x-t></b>
         <div class="tr-sub">${pf.phone ? '📞 <x-t>' + esc(pf.phone) + '</x-t>' : 'Телефон не указан'} · бронирований: ${(st.my_bookings || []).length}</div>
-        <div class="tr-sub">Телефон уходит водителю только после брони или когда вы примете его предложение.</div></div>${trNowCard()}
-      ${d ? '<div class="tr-sub" style="padding:0 2px 10px">У вас есть профиль водителя — он во вкладке «🚐 Я водитель» выше.</div>' : ''}`;
-    h += trSettings();
+        <div class="tr-sub">${miIcon("lock")} Телефон уходит водителю только после брони или когда вы примете его предложение.</div></div>${trNowCard()}`;
+    if (TR.role !== 'driver') h += `<button class="mi-action" data-trtab="mine">${miIcon('mine')}<span>Мои брони</span>›</button>`;
+    h += trSettings() + '</div>';
   } else if (TR.tab === 'mine') {
     const reqs = (st.my_requests || []).map(r => `<div class="tr-box tr-req"><div class="tr-row"><b>🙋 <x-t>${esc(r.from)}</x-t> → <x-t>${esc(r.to)}</x-t></b><span class="tr-sub"><x-t>${esc(r.when)}</x-t> · мест: ${r.seats}</span></div>
       ${r.offers.length ? r.offers.map(o => `<div class="tr-bk"><div class="t"><b><x-t>${esc(o.driver.name || 'Водитель')}</x-t> · ${o.price} лей${o.at ? ' · ' + esc(o.at) : ''}</b><span><x-t>${esc(o.driver.car || '')}</x-t> · ${trStars(o.driver)} · ${o.driver.trips || 0} поездок${o.note ? ' · «' + esc(o.note) + '»' : ''}</span>${trTrust(o.driver)}${o.phone ? `<div class="tr-contact">📞 <b><x-t>${esc(o.phone)}</x-t></b></div>${trReach(o.phone, o.tg)}` : ''}</div>
@@ -2064,24 +2192,28 @@ function trRender() {
     const DN = { ua: 'Украина', pmr: 'ПМР', gag: 'Гагаузия', all: 'Все' }, LN = { ru: 'RU', uk: 'UA', ro: 'RO' }, KN = { all: 'Все', car: '🚗 Попутчик', bus: '🚐 Бус' };
     const tbl = (rows, cols) => rows.length ? `<div style="overflow-x:auto"><table class="tr-rep"><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr>${rows.map(r => `<tr>${cols.map(c => `<td>${c[1](r)}</td>`).join('')}</tr>`).join('')}</table></div>` : '<div class="tr-sub">Пока нет данных</div>';
     const report = `<div class="lbl"><span>📊 Отчёт · 30 дней</span></div>
-      <div class="tiles"><div class="tile"><div class="n">${u.total || 0}</div><div class="l">в трансферах · +${u.new7 || 0} за 7 дн</div></div><div class="tile"><div class="n">${u.passengers || 0} / ${u.drivers || 0}</div><div class="l">пассажиры / водители</div></div><div class="tile"><div class="n">${u.invited || 0}</div><div class="l">пришли по приглашению</div></div></div>
-      <div class="tiles"><div class="tile"><div class="n">${fn.searchers || 0}</div><div class="l">искали</div></div><div class="tile"><div class="n">${fn.bookings || 0} → ${fn.confirmed || 0}</div><div class="l">брони → подтверждены</div></div><div class="tile"><div class="n">${fn.requests || 0} → ${fn.deals || 0}</div><div class="l">«ищу машину» → договорились</div></div></div>
-      <div class="tiles"><div class="tile"><div class="n">${fn.trips || 0}</div><div class="l">поездок добавили</div></div><div class="tile"><div class="n">${fn.offers || 0}</div><div class="l">предложений водителей</div></div><div class="tile"><div class="n">${fn.urgent || 0}</div><div class="l">⚡ уехать сейчас</div></div></div>
+      <div class="tiles"><div class="tile"><div class="n">${u.total || 0}</div><div class="l">в трансферах · +${u.new7 || 0} за 7 дн</div></div><div class="tile"><div class="n">${u.passengers || 0} / ${u.drivers || 0}</div><div class="l">пассажиры / водители</div></div><div class="tile"><div class="n">${u.invited || 0}</div><div class="l">пришли по приглашению</div></div><div class="tile"><div class="n">${fn.searchers || 0}</div><div class="l">искали</div></div><div class="tile"><div class="n">${fn.bookings || 0} → ${fn.confirmed || 0}</div><div class="l">брони → подтверждены</div></div><div class="tile"><div class="n">${fn.requests || 0} → ${fn.deals || 0}</div><div class="l">«ищу машину» → договорились</div></div><div class="tile"><div class="n">${fn.trips || 0}</div><div class="l">поездок добавили</div></div><div class="tile"><div class="n">${fn.offers || 0}</div><div class="l">предложений водителей</div></div><div class="tile"><div class="n">${fn.urgent || 0}</div><div class="l">⚡ уехать сейчас</div></div></div>
       <div class="tr-box"><b>🔎 Что ищут</b>${tbl(rp.searched || [], [['Маршрут', r => `${esc(r.frm || '—')} → ${esc(r.dst || '—')}`], ['Раз', r => r.n], ['Людей', r => r.people], ['Пусто', r => r.empty ? `<b style="color:#FF6B6B">${r.empty}</b>` : 0]])}</div>
       <div class="tr-box"><b>😕 Ищут, но машин нет</b><span class="tr-sub">Сюда стоит позвать водителей</span>${tbl(rp.missing || [], [['Маршрут', r => `${esc(r.frm)} → ${esc(r.dst)}`], ['Раз', r => r.n], ['Людей', r => r.people]])}</div>
       <div class="tr-box"><b>Направления · языки · тип</b><div class="tr-ams">${(rp.dirs || []).map(r => `<span class="tr-am">${DN[r.dir] || esc(r.dir)}: ${r.n}</span>`).join('')}${(rp.langs || []).map(r => `<span class="tr-am">${LN[r.lang] || esc(r.lang)}: ${r.n}</span>`).join('')}${(rp.kinds || []).map(r => `<span class="tr-am">${KN[r.kind] || esc(r.kind)}: ${r.n}</span>`).join('')}</div></div>
-      ${(rp.urgent || []).length ? `<div class="tr-box"><b>⚡ Последние «уехать сейчас»</b>${rp.urgent.map(r => `<div class="tr-sub" style="margin-top:6px"><b><x-t>${esc(r.route)}</x-t></b> · ${r.seats} чел. · <x-t>${esc(r.at)}</x-t> · ${r.ago < 60 ? r.ago + ' мин' : Math.round(r.ago / 60) + ' ч'} назад<br><x-t>${esc(r.name || '')}</x-t> · ${esc(r.phone || '')}</div>${trReach(r.phone, r.tg)}`).join('')}</div>` : ''}`;
-    h = ((st.waiting || []).length ? `<div class="lbl"><span>⏰ Водители не отвечают на заявки</span></div>` + st.waiting.map(w => `<div class="tr-box tr-req"><b><x-t>${esc(w.route)}</x-t> · <x-t>${esc(w.when)}</x-t></b>
-      <div class="tr-sub">${w.mins} мин без ответа · <x-t>${esc(w.passenger || '')}</x-t> · мест: ${w.seats}</div><div class="tr-sub">🚐 <x-t>${esc(w.driver || '')}</x-t> · <x-t>${esc(w.car || '')}</x-t> · 📞 <x-t>${esc(w.phone || '')}</x-t></div>${trReach(w.phone, w.tg)}</div>`).join('') : '') + `<div class="tiles"><div class="tile"><div class="n">${s.drivers || 0}</div><div class="l">водителей с профилем</div></div><div class="tile"><div class="n">${s.unverified || 0}</div><div class="l">ждут проверки</div></div>
+`;
+    const urgent = `${(rp.urgent || []).length ? `<div class="tr-box"><b>⚡ Последние «уехать сейчас»</b>${rp.urgent.map(r => `<div class="tr-sub" style="margin-top:6px"><b><x-t>${esc(r.route)}</x-t></b> · ${r.seats} чел. · <x-t>${esc(r.at)}</x-t> · ${r.ago < 60 ? r.ago + ' мин' : Math.round(r.ago / 60) + ' ч'} назад<br><x-t>${esc(r.name || '')}</x-t> · ${esc(r.phone || '')}</div>${trReach(r.phone, r.tg)}`).join('')}</div>` : ''}`;
+    const waiting = ((st.waiting || []).length ? `<div class="lbl"><span>⏰ Водители не отвечают на заявки</span></div>` + st.waiting.map(w => `<div class="tr-box tr-req"><b><x-t>${esc(w.route)}</x-t> · <x-t>${esc(w.when)}</x-t></b>
+      <div class="tr-sub">${w.mins} мин без ответа · <x-t>${esc(w.passenger || '')}</x-t> · мест: ${w.seats}</div><div class="tr-sub">🚐 <x-t>${esc(w.driver || '')}</x-t> · <x-t>${esc(w.car || '')}</x-t> · 📞 <x-t>${esc(w.phone || '')}</x-t></div>${trReach(w.phone, w.tg)}</div>`).join('') : '');
+    const summary = `<div class="tiles"><div class="tile"><div class="n">${s.drivers || 0}</div><div class="l">водителей с профилем</div></div><div class="tile"><div class="n">${s.unverified || 0}</div><div class="l">ждут проверки</div></div>
       <div class="tile"><div class="n">${s.bookings || 0}</div><div class="l">броней за 7 дней</div></div><div class="tile"><div class="n">${Math.round((s.turnover || 0) * 0.1)} лей</div><div class="l">было бы 10% за 30 дней (сейчас бесплатно)</div></div></div>
-      <div class="lbl"><span>Водители на проверке</span></div>
-      ${(st.unverified || []).map(d => `<div class="tr-bk"><div class="t"><b><x-t>${esc(d.name)}</x-t> · <x-t>${esc(d.car)}</x-t></b><span>📞 <x-t>${esc(d.phone)}</x-t> · фото: ${d.photos}</span></div><button class="btn y sm" data-trver="${d.id}">✓ Проверен</button></div>`).join('') || '<div class="tr-sub">Все проверены</div>'}` + report;
+      `;
+    const drivers = `<div class="lbl"><span>Водители на проверке</span></div>
+      ${(st.unverified || []).map(d => `<div class="tr-bk"><div class="t"><b><x-t>${esc(d.name)}</x-t> · <x-t>${esc(d.car)}</x-t></b><span>📞 <x-t>${esc(d.phone)}</x-t> · фото: ${d.photos}</span></div><button class="btn y sm" data-trver="${d.id}">✓ Проверен</button>${d.photos ? `<div class="tr-gallery">${Array.from({length:d.photos},(_,i)=>`<img loading="lazy" src="${trPhoto(d.id,i)}" alt="Фото ${i+1}">`).join("")}</div>` : ""}</div>`).join('') || '<div class="tr-sub">Все проверены</div>'}`;
+    h = miAdmin(st,summary,drivers,report,waiting,urgent);
   }
   const panel = $('#o-tr');
   panel.removeAttribute('data-mi-swap');
   panel.toggleAttribute('data-mi-change', panel.dataset.miTab !== TR.tab);
   panel.dataset.miTab = TR.tab;
   panel.innerHTML = trShell(h);
+  const avatar=panel.querySelector('.mi-face img');
+  if(avatar){ avatar.onerror=()=>avatar.remove(); if(avatar.complete&&!avatar.naturalWidth) avatar.remove(); }
   if (TR.tab === 'feed') trBindSearch();
 }
 
@@ -2220,7 +2352,15 @@ document.addEventListener('focusin', trCityPick, true);
 $('#o-tr').onclick = async e => {
   const g = (sel) => e.target.closest(sel), act = async (path, body, msg) => { try { await api(path, { method: 'POST', body }); haptic('heavy'); if (msg) toast(msg); trLoad() } catch (er) { toast(er.message) } };
   let x;
-  if ((x = g('[data-trrole]'))) trSetRole(x.dataset.trrole);
+  if ((x = g('[data-mi-page]'))) {
+    TR.miPage=Number(x.dataset.miPage);
+    const admin=x.closest('.mi-admin');
+    admin.querySelectorAll('.mi-page').forEach((p,i)=>p.hidden=i!==TR.miPage);
+    admin.querySelectorAll('.mi-tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===TR.miPage)));
+    $('#o-tr').scrollTop=0;
+    haptic();
+  }
+  else if ((x = g('[data-trrole]'))) trSetRole(x.dataset.trrole);
   else if ((x = g('[data-trnow]'))) trNowForm();
   else if ((x = g('[data-trpop]'))) { haptic(); const [a, b] = x.dataset.trpop.split('|'); Object.assign(TR.q, { from: a, to: b }); store.set('tr_q', { from: a, to: b }); trRender() }
   else if ((x = g('[data-trrtdel]'))) { haptic(); const rs = trMyRoutes(); rs.splice(+x.dataset.trrtdel, 1); trSaveRoutes(rs) }
