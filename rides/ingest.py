@@ -21,6 +21,7 @@ from .db import RidesDB
 from .notifier import Notifier
 from .parsing import DRIVER, PASSENGER, parse_message
 from .places import find_places
+from .group_quality import group_noise
 from .group_phone import imported_post
 from .timeparse import TZ
 
@@ -145,7 +146,10 @@ async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
     # Без неё одинаковые пересылки из разных групп ещё и склеиваются как дубли.
     body = re.sub(r"^\W*пересл\w*[^\n]*?(?:;[^;\n]*;|\n)\s*", "", body, flags=re.I).strip()
     sender, body = _fix_sender(sender, body)
-    parts = split_glued(body)
+    from .viber_schedule import schedule
+    body = re.sub(r"[\u2066-\u2069]", "", body)
+    trips = schedule(body)
+    parts = [(sender, body)] if trips else split_glued(body)
     if len(parts) > 1:   # два сообщения в одном — каждое отдельно
         res = [await process(db, notifier, title, f"{n or sender}: {t}" if (n or sender) else t, posted_ts, history)
                for n, t in parts]
@@ -156,8 +160,15 @@ async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
     if illegal_crossing(body):
         log.info("Незаконный выезд — пропускаю: %s", body[:120].replace("\n", " "))
         return {"ok": True, "skipped": "not a ride"}
-    p = parse_message(body)
-    if ocr_ad_junk(f"{sender or ''}\n{body}", p):
+    if trips:
+        results = [await _store(db, notifier, group, sender, trip, posted_ts, True, scheduled=True) for trip in trips]
+        return {"ok": True, "split": len(results), "items": results}
+    return await _store(db, notifier, group, sender, parse_message(body), posted_ts, history)
+
+
+async def _store(db, notifier, group, sender, p, posted_ts, history, *, scheduled=False):
+    body = p.text
+    if group_noise(body, viber=True) or ocr_ad_junk(f"{sender or ''}\n{body}", p):
         log.info("Картинка-реклама (мусор OCR): %s", body[:120].replace("\n", " "))
         return {"ok": True, "skipped": "not a ride"}
     if not p.places or p.kind not in (PASSENGER, DRIVER):
@@ -172,7 +183,14 @@ async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
                            author_id=None, username=None, name=sender)
     if history and post["expires_at"] < now:
         return {"ok": True, "skipped": "expired"}
-    if await db.seen_recently(p.fingerprint, ts=posted_ts):
+    if scheduled:
+        # A timetable may be reposted every day. Deduplicate on the actual departure,
+        # using save_post's unique index so failed writes can be safely retried.
+        departure = datetime.fromtimestamp(post["trip_at"], TZ)
+        if departure.strftime("%d.%m") != p.date:
+            return {"ok": True, "skipped": "invalid date"}
+        post["fingerprint"] = f"v:{p.fingerprint}:{departure.year}"
+    elif await db.seen_recently(p.fingerprint, ts=posted_ts):
         return {"ok": True, "skipped": "duplicate"}
     await fill_old_phone(db, post)
     saved = await db.save_post(post)

@@ -22,10 +22,12 @@ from aiogram.types import (BufferedInputFile, CallbackQuery, InlineKeyboardButto
 from aiohttp import web
 
 from .carrier import is_carrier
+from .viber_schedule import scheduled_end
+from .group_quality import group_noise
 from .group_phone import contact_phone
 from .posts import WEBAPP_URL, viber_group_link
 from datetime import timedelta
-from .places import PLACES
+from .places import GAGAUZIA, PLACES, REGION_PLACES, RO_NAMES, in_region
 from .timeparse import TZ, trip_label
 
 log = logging.getLogger("rides.transfers")
@@ -115,11 +117,23 @@ def same_city(a: str, b: str) -> bool:
     return bool(ka) and ka == kb
 
 
+_REGIONS = {city_key(name): name for name in REGION_PLACES}
+_REGION_CITIES = {city_key(ro): name for name, ro in RO_NAMES.items()}
+_REGION_CITIES.update({city_key(name): name for name in PLACES})
+
+
+def place_matches(query, city):
+    region = _REGIONS.get(city_key(query))
+    if not region:
+        return same_city(query, city)
+    return in_region(region, _REGION_CITIES.get(city_key(city), city))
+
+
 def trip_serves(t: dict, frm: str, dst: str) -> bool:
     """Поездка подходит под запрос «откуда → куда»: города — начало, конец или остановки по пути, в этом порядке."""
     pts = [t["frm"], *_j(t.get("stops"), []), t["dst"]]
-    i = next((k for k, c in enumerate(pts) if same_city(c, frm)), None)
-    j = next((k for k, c in enumerate(pts) if same_city(c, dst)), None)
+    i = next((k for k, c in enumerate(pts) if place_matches(frm, c)), None)
+    j = next((k for k in reversed(range(len(pts))) if place_matches(dst, pts[k])), None)
     return i is not None and j is not None and i < j
 
 
@@ -163,7 +177,7 @@ def route_pairs(text: str | None) -> list:
 
 
 def on_routes(pairs, frm, dst) -> bool:
-    return any((same_city(a, frm) and same_city(b, dst)) or (same_city(a, dst) and same_city(b, frm)) for a, b in pairs)
+    return any((place_matches(a, frm) and place_matches(b, dst)) or (place_matches(a, dst) and place_matches(b, frm)) for a, b in pairs)
 
 
 def allowed(uid: int) -> bool:
@@ -744,7 +758,7 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             "SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.has_time, t.price, t.currency, t.completed_at, t.pickup FROM tr_bookings b JOIN tr_trips t "
             "ON t.id=b.trip_id WHERE b.passenger_id=$1 AND COALESCE(t.completed_at,t.at) > $2 ORDER BY COALESCE(t.completed_at,t.at) DESC LIMIT 30", uid, now - 7 * 86400)]
         out = {"layout": _j(await tr.pool.fetchval("SELECT blocks FROM tr_layout WHERE id=1"), []),
-               "countries": {c: region for c, (region, _) in PLACES.items()},
+               "countries": {c: "gag" if c in GAGAUZIA else region for c, (region, _) in PLACES.items()},
                "public": PUBLIC, "admin": uid in ADMIN_IDS, "hotline": HOTLINE, "support_tg": await support_tg(), "amenities": AMENITIES, "feed": feed, "my_trips": my_trips,
                "my_bookings": mine, "driver": None}
         if me:
@@ -796,13 +810,19 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
                 "AND from_place IS NOT NULL AND to_place IS NOT NULL AND COALESCE(expires_at, ts + 86400) > $1 "
                 "ORDER BY ts DESC LIMIT 400", now):
             r = dict(r)
+            viber = (r["chat"] or "").startswith("Viber ·")
+            if group_noise(r["text"], viber=viber):
+                continue
+            if viber and (r["author_name"] or "").strip().casefold() == "viber":
+                r["author_name"] = None
             phone, phone_old = contact_phone(r)
-            groups.append({"id": r["id"], "kind": r["kind"], "from": r["from_place"], "to": r["to_place"],
+            end = scheduled_end(r) if viber else None
+            groups.append({"end": end, "id": r["id"], "kind": r["kind"], "from": r["from_place"], "to": r["to_place"],
                            "at": r["trip_at"], "has_time": r["has_time"],
                            "when": trip_label(r["trip_at"], r["has_time"], r["when_label"]) if r["trip_at"] else r["when_label"] or "", "seats": r["seats"], "people": r["people"],
                            "text": r["text"] or "", "phone": phone, "phone_old": phone_old, "tg": r["author_username"],
                            "name": r["author_name"], "link": r["link"] or viber_group_link(r["chat"]), "chat": r["chat"], "ts": r["ts"],
-                           "carrier": is_carrier(r)})
+                           "carrier": bool(end) or is_carrier(r)})
         out["catalog"] = [dict(row) for row in await tr.pool.fetch("SELECT make, model FROM tr_catalog ORDER BY make, model")]
         out["groups"] = groups
         out["subs"] = [{"id": r["id"], "from": r["frm"], "to": r["dst"]} for r in await tr.pool.fetch(

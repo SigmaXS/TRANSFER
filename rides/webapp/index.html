@@ -644,6 +644,38 @@ a{color:inherit;text-decoration:none}
 #o-tr .mi-profile .fleet-pic.large{height:88px;margin:-4px auto;max-width:160px}
 #o-tr .mi-profile .fleet-pic.large i{max-width:110px}
 #o-tr .mi-profile .car-art.big{height:80px;max-width:154px;padding:4px 8px;align-self:center}
+.pmr-mark{display:inline-block;vertical-align:middle;background:#a71e34;border-block:2px solid #cc3041;box-shadow:inset 0 -3px #078556;border-radius:3px;color:white;font:bold 10px/1.1 system-ui;padding:1px 3px 4px}
+#o-tr .mi-stops{position:relative;border:1px solid #34506e;background:#0b1c2e;border-radius:16px;overflow:hidden}
+#o-tr .mi-stops .col{gap:0}
+.mi-stop{position:relative;padding:8px 60px 7px 36px;min-width:0}
+.mi-stop+ .mi-stop{border-top:1px solid #29415b}
+.mi-stop::before{content:'';position:absolute;left:15px;top:calc(50% - 5px);width:10px;height:10px;background:#59d793;border-radius:50%}
+.mi-stop+ .mi-stop::before{background:#ff6960}
+.mi-stop>span{display:block;color:#a2b8cd;font-size:12px;pointer-events:none}
+#o-tr .mi-stops input{background:none;border:0;border-radius:0;min-height:0;height:24px;font-size:17px;font-weight:750;padding:0;text-overflow:ellipsis}
+#o-tr .mi-stops input:focus{outline:none}
+.mi-stop:focus-within{box-shadow:inset 0 0 0 1px #73baff}
+#o-tr .mi-stops .tr-swap{position:absolute;right:10px;top:calc(50% - 21px);display:grid;place-items:center;border-radius:13px;background:#203c58;color:#ffcf22;border:1px solid #395774}
+#o-tr .tr-days{position:relative;scrollbar-width:none;gap:7px;min-width:0}
+#o-tr .tr-days .chip{flex:none;white-space:nowrap;padding:8px 12px}
+.tr-days .chip b{opacity:.7;margin-left:3px;font-variant-numeric:tabular-nums}
+#o-tr .tr-days .tr-cal{position:relative;background:#152e48;color:#fff}
+#o-tr .tr-days .tr-cal.on{color:#101d2c;background:#ffce16}
+.mi-found,.mi-status,.mi-source-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.mi-found{margin:0 2px 8px;min-height:34px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#aac0d6}
+.mi-found button,.mi-source-actions button{background:none;border:0;font:inherit;color:#ffcf22;min-height:34px;padding:0;font-size:14px;font-weight:700;letter-spacing:0}
+.mi-status{width:100%;font-size:14px;color:#ffcf22}
+.mi-status span{padding:4px 8px;border-radius:9px;background:#113c35;color:#74e9a4;font-size:12px;font-weight:700}
+.mi-status span.is-passenger{background:#1e4264;color:#abd9ff}
+.mi-status b{margin-left:auto;text-align:right}
+#o-tr .tr-grp,#o-tr .tr-card{padding:13px 14px;gap:7px}
+#o-tr .tr-grp .tr-route,#o-tr .tr-card .tr-route{font-size:18px;font-weight:800;letter-spacing:-.3px}
+.mi-meta{font-size:12px;line-height:1.4;color:#a4bcd2;overflow-wrap:anywhere}
+#o-tr .tr-grp .tr-reach .btn{height:42px;border-radius:12px}
+#o-tr .tr-grp .tr-reach [data-act=call]{background:#ffce16;color:#0b1c2e;font-weight:800}
+.mi-source-actions:not(:empty){border-top:1px solid #ffffff1a;padding-top:3px;margin-bottom:-5px}
+.mi-source-actions [data-group-report]{margin-left:auto;font-size:12px;color:#aac0d6}
+.mi-source-actions:empty{display:none}
 </style>
 </head>
 <body>
@@ -1018,16 +1050,16 @@ document.addEventListener('click', e => {
 }, true);
 
 // Жалоба: «Не отвечает», «Неактуально», «Ошибка / спам». После 3 жалоб от разных людей заявка прячется.
-function reportPost(it) {
+function reportPost(it, onHidden) {
   const send = reason => api('report', { method: 'POST', body: { id: it.id, reason } }).then(r => {
-    if (r && r.hidden) { toast('Спасибо! Заявка скрыта'); S.items = S.items.filter(x => x.id !== it.id); loadRides() }
+    if (r && r.hidden) { toast('Спасибо! Заявка скрыта'); if(onHidden)onHidden();else { S.items = S.items.filter(x => x.id !== it.id); loadRides() } }
     else toast('Спасибо, учтём');
   }).catch(e => toast(e.message));
   if (tg && tg.showPopup) tg.showPopup({ title: 'Что не так?', message: 'После трёх жалоб заявка пропадёт из ленты', buttons: [
     { id: 'Не отвечает', type: 'default', text: 'Не отвечает' },
     { id: 'Неактуально', type: 'default', text: 'Уехал / мест нет' },
     { id: 'Ошибка / спам', type: 'destructive', text: 'Ошибка / спам' }] }, id => id && send(id));
-  else send('жалоба');
+  else if(confirm('Пожаловаться на объявление?'))send('жалоба');
 }
 
 // ---------- поиск ----------
@@ -1502,9 +1534,9 @@ function closeSheet() { $('#sheet').classList.remove('on'); if (tg && !S.overlay
 function renderSheet() {
   const q = norm($('#sh-q').value);
   let list;
-  if (!q) list = S.places.popular;
+  if (!q) list = [...new Set([...S.places.popular,...(sheetAny?['Гагаузия','ПМР','Молдова','Украина']:[])])];
   else {
-    const src = sheetStops ? Object.keys(TR.st.countries) : [...new Set([...S.places.popular, ...S.places.all, ...trCities(), ...Object.values(TR_DIRS).flatMap(d=>d.c)])];
+    const src = sheetStops ? Object.keys(TR.st.countries) : [...new Set([...S.places.popular, ...S.places.all,...(sheetAny?['Гагаузия','ПМР','Молдова','Украина']:[]), ...trCities(), ...Object.values(TR_DIRS).flatMap(d=>d.c)])];
     const all = src.map(p => [p, norm(p), norm(S.places.ro[p] || ''), placeSk(p), placeSk(S.places.ro[p] || '')]);
     const k = placeSk(q), hit = new Set(), out = [];
     const add = f => all.forEach(x => { if (!hit.has(x[0]) && f(x)) { hit.add(x[0]); out.push(x[0]) } });
@@ -2199,14 +2231,34 @@ const trPhoto = (uid, i, d) => `/app/tr/photo/${uid}/${i}?rev=${d.photo_versions
 const amChips = (list, all) => list.map(a => `<span class="tr-am">${AM_IC[a] || '•'} ${esc((all || {})[a] || a)}</span>`).join('');
 
 // поиск «откуда → куда»: те же написания городов, что на сервере (Одеса = Одесса, Chișinău = Кишинёв)
-const TR_AL = { 'миколаїв':'николаев',mykolaiv:'николаев',nikolaev:'николаев', 'днепропетровск':'днепр', 'дніпро':'днепр', 'дніпропетровськ':'днепр', dnipro:'днепр', dnepr:'днепр',
+const TR_AL = { gagauzia:'гагаузия',gagauziya:'гагаузия','приднестровье':'пмр', 'миколаїв':'николаев',mykolaiv:'николаев',nikolaev:'николаев', 'днепропетровск':'днепр', 'дніпро':'днепр', 'дніпропетровськ':'днепр', dnipro:'днепр', dnepr:'днепр',
   dnepropetrovsk:'днепр', dnipropetrovsk:'днепр', dnestrovsc:'днестровск', dnestrovsk:'днестровск', 'одеса': 'одесса', odesa: 'одесса', odessa: 'одесса', chisinau: 'кишинев', 'chișinău': 'кишинев', 'кишинэу': 'кишинев', 'київ': 'киев', kyiv: 'киев', tiraspol: 'тирасполь', izmail: 'измаил', 'ізмаїл': 'измаил' };
 const trKey = c => { let k = String(c || '').toLowerCase().replace(/ё/g, 'е').trim(); k = TR_AL[k] || k; return k.replace(/[^a-zа-яіїє]/g, '') };
-const trIs = (q, c) => { const a = trKey(q), b = trKey(c); return !!a && (b.startsWith(a) || (a.length >= 5 && b.startsWith(a.slice(0, 5)))) };
+const trIs=(q,c)=>!!q && trKey(q)===trKey(c);
+const regionNames={гагаузия:'gag',gagauzia:'gag',gagauziya:'gag',пмр:'pmr',приднестровье:'pmr',украина:'ua',україна:'ua',молдова:'md',moldova:'md',россия:'ru'};
+let territoryCache;
+function territory(city){
+  const countries=TR.st?.countries,ro=S.places?.ro;
+  if(!territoryCache || territoryCache.countries!==countries || territoryCache.ro!==ro){
+    const map=new Map();
+    for(const [name,code] of Object.entries(countries||{})){
+      map.set(trKey(name),code);
+      if(ro?.[name])map.set(trKey(ro[name]),code);
+    }
+    territoryCache={countries,ro,map};
+  }
+  return territoryCache.map.get(trKey(city));
+}
+function placeMatch(query,city){
+  const code=regionNames[trKey(query)];
+  if(!code)return trIs(query,city);
+  const actual=territory(city)||regionNames[trKey(city)];
+  return code===actual || (code==='md' && actual==='gag');
+}
 function trServes(t, f, to) {
   const pts = [t.from, ...(t.stops || []), t.to];
-  const i = f ? pts.findIndex(c => trIs(f, c)) : 0;
-  let j = -1; if (to) { for (let k = pts.length - 1; k >= 0; k--) if (trIs(to, pts[k])) { j = k; break } } else j = pts.length;
+  const i = f ? pts.findIndex(c => placeMatch(f,c)) : 0;
+  let j = -1; if (to) { for (let k = pts.length - 1; k >= 0; k--) if (placeMatch(to,pts[k])) { j = k; break } } else j = pts.length-1;
   return i >= 0 && j >= 0 && i < j;
 }
 const trZoneDay = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Chisinau',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -2223,7 +2275,7 @@ function trDayOk(t,q=TR.q) {
   const stamp=t.at ? new Date(t.at*1000) : null;
   if ((t.day || (stamp && trZoneDay.format(stamp)))!==searchDay(q.day)) return false;
   const clock=t.day ? t.time : (t.has_time && stamp ? trZoneClock.format(stamp) : '');
-  return !q.time || !clock || clock>=q.time;
+  return !q.time || !clock || clock>=q.time || !!(t.end && t.end>=q.time);
 }
 function chooseClock(value,search,done) {
   const dialog=document.createElement('dialog');
@@ -2261,8 +2313,22 @@ function chooseSearchDay(q,day) {
   trRender();
   if(day) chooseClock('',true,clock=>{q.time=clock;trRender()});
 }
-function searchDates(q) {
-  return `<div class="tr-days">${[['today', 'Сегодня'], ['tomorrow', 'Завтра']].map(([k, l]) => `<button class="chip tog ${q.day === k ? 'on' : ''}" data-trday="${k}">${l}</button>`).join('')}<label class="chip tog tr-cal ${/^\d{4}/.test(q.day) ? 'on' : ''}" aria-label="Выбрать дату"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>${/^\d{4}/.test(q.day) ? `<span>${q.day.slice(8)}.${q.day.slice(5, 7)}</span>` : ''}<input type="date" id="trs-date" value="${/^\d{4}/.test(q.day) ? q.day : ''}"></label></div>${clockFilter(q)}`;
+function routePicker(q,driver=false){
+  const row=(k,label)=>`<div class="mi-stop"><span>${label}</span><input readonly ${driver?'data-rq="'+k+'"':'id="trs-'+k+'" list="tr-cities"'} aria-label="${label}" placeholder="Любой город" value="${esc(q[k]||'')}"></div>`;
+  return `<div class="tr-sf mi-stops"><div class="col">${row('from','Откуда')}${row('to','Куда')}</div>
+    <button class="tr-swap" ${driver?'data-rq="swap"':'id="trs-swap"'} aria-label="Поменять местами"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V4l-4 4m4-4 4 4m6-4v16l-4-4m4 4 4-4"/></svg></button></div>`;
+}
+function searchDates(q,items) {
+  const days=[['',miText('Все дни','Toate zilele','Усі дні')],['today','Сегодня'],['tomorrow','Завтра']];
+  const tomorrow=searchDay('tomorrow');
+  const future=[...new Set(items.map(t=>t.day || (t.at?trZoneDay.format(new Date(t.at*1000)):'')).filter(d=>d>tomorrow))].sort();
+  for(const d of future.slice(0,12)) days.push([d,d.slice(8)+'.'+d.slice(5,7)]);
+  const chips=days.map(([k,l])=>{
+    const active=k ? q.day && searchDay(q.day)===searchDay(k) : !q.day;
+    const count=items.filter(t=>trDayOk(t,{day:k,time:active?q.time:''})).length;
+    return `<button class="chip tog ${active?'on':''}" data-trday="${k}" aria-pressed="${!!active}">${l} <b>${count}</b></button>`;
+  }).join('');
+  return `<div class="tr-days">${chips}<label class="chip tog tr-cal ${/^\d{4}/.test(q.day) ? 'on' : ''}" aria-label="Выбрать дату"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>${/^\d{4}/.test(q.day) ? `<span>${q.day.slice(8)}.${q.day.slice(5, 7)}</span>` : ''}<input type="date" id="trs-date" value="${/^\d{4}/.test(q.day) ? q.day : ''}"></label></div>${clockFilter(q)}`;
 }
 function clockFilter(q) {
   return q.day ? `<button type="button" class="btn sm" data-filter-clock>
@@ -2277,21 +2343,29 @@ const trDate = d => { const pad = n => String(n).padStart(2, '0'); return `${d.g
 // тип машины: попутчик (легковая) собирается быстрее — 2–3 человека и едет; бус ждёт, пока наберёт людей
 const TR_VT = { car: ['🚗 Попутчик', 'Быстрее всего: 2–3 человека — и едет'], bus: ['🚐 Бус', 'Едет по расписанию, ждёт, пока наберёт людей'] };
 const trVt = t => ['bus','minibus'].includes(t.driver?.vtype) ? 'bus' : 'car';
+function gagFlag(){
+  const star='M0 -8L1.8 -2.5 7.6 -2.5 2.9 1 4.7 6.5 0 3.1 -4.7 6.5 -2.9 1 -7.6 -2.5 -1.8 -2.5Z';
+  return `<svg class="gag-flag" role="img" aria-label="Гагаузия" viewBox="0 0 200 100" width="26" height="13" style="vertical-align:middle;border-radius:2px">
+    <path fill="#0086d6" d="M0 0H200V60H0Z"/><path fill="white" d="M0 60H200V80H0Z"/><path fill="#e42232" d="M0 80H200V100H0Z"/>
+    <g fill="#ffdf00">${[[30,15],[30,45],[56,30]].map(([x,y])=>`<path transform="translate(${x} ${y})" d="${star}"/>`).join('')}</g></svg>`;
+}
 function trCity(c){
-  const key=trKey(c), countries=TR.st?.countries || {};
-  const region=countries[c] || countries[Object.keys(countries).find(x=>trKey(x)===key)];
-  const flag=({md:'🇲🇩',pmr:'🇲🇩',ua:'🇺🇦',ru:'🇷🇺'})[region];
+  const region=territory(c);
+  if(region==='gag')return gagFlag()+' '+esc(c);
+  if(region==='pmr')return '<span class="pmr-mark" data-notr>ПМР</span> '+esc(c);
+  const flag=({md:'🇲🇩',ua:'🇺🇦',ru:'🇷🇺'})[region];
   return (flag ? flag+' ':'')+esc(c);
 }
 function trCard(t) {
   return `<button class="tr-card" data-trtrip="${t.id}">
+    ${tripStatus(t.free?'🚗 Свободная машина':'Нет мест',t.when)}
     <div class="tr-row"><b class="tr-route"><x-t>${trCity(t.from)}</x-t> → <x-t>${trCity(t.to)}</x-t></b></div>
     <div class="tr-via">${requestTransport[t.driver.vtype] || TR_VT[trVt(t)][0]}${(t.stops || []).length ? ` · через ${t.stops.map(trCity).join(', ')}` : ''}</div>
-    <div class="tr-row tr-sub"><span><x-t>${esc(t.when)}</x-t></span><span>свободно ${t.free} из ${t.seats}</span></div>
+    <div class="tr-sub">Свободно ${t.free} из ${t.seats}</div>
     <div class="tr-drv">${t.driver.photos && !(typeof readVehicle === "function" && fleetImage(readVehicle(t.driver.car),false)) ? `<img src="${trPhoto(t.driver.id, 0, t.driver)}" alt="">` : carArt(t.driver.car)}
       <div class="t"><b><x-t>${esc(t.driver.name || 'Водитель')}</x-t></b><span><x-t>${esc(t.driver.car || '')}</x-t></span></div>
       <div class="tr-rate"><b>${trStars(t.driver)}</b><span>${t.driver.trips || 0} поездок</span></div></div>
-    <span class="btn y sm" style="width:100%">${miText("Забронировать","Rezervă","Забронювати")}</span></button>`;
+    <span class="btn y sm" style="width:100%">${t.free?miText("Забронировать","Rezervă","Забронювати"):"Подробнее"}</span></button>`;
 }
 // объявления из групп: частные водители — «🚗 Попутчик», перевозчики — только в «🚐 Бус / перевозчики»
 // A driver's temporary search never changes passenger filters or notification routes.
@@ -2304,7 +2378,7 @@ const requestPaths = [
 ].map(path => path.map(trKey));
 function requestRank(r,q,paths=requestPaths) {
   const a=trKey(q.from), b=trKey(q.to), x=trKey(r.from), y=trKey(r.to);
-  if ((!a || a===x) && (!b || b===y)) return 0;
+  if ((!a || placeMatch(q.from,r.from)) && (!b || placeMatch(q.to,r.to))) return 0;
   if (!a || !b || a===b || !x || !y || x===y) return -1;
   // Both passenger stops must be inside the selected segment, in travel order.
   for (const path of paths) {
@@ -2315,7 +2389,7 @@ function requestRank(r,q,paths=requestPaths) {
   return -1;
 }
 function trRequestCard(r) {
-  return `<div class="tr-box ${r.match ? 'tr-hl' : ''}"><div class="tr-row request-heading"><b><x-t>${trCity(r.from)}</x-t> → <x-t>${trCity(r.to)}</x-t></b><span class="tr-sub"><x-t>${esc(r.when)}</x-t></span></div>
+  return `<div class="tr-box ${r.match ? 'tr-hl' : ''}">${tripStatus('🙋 Ищу машину',r.when,true)}<div class="tr-row request-heading"><b><x-t>${trCity(r.from)}</x-t> → <x-t>${trCity(r.to)}</x-t></b></div>
         <div class="tr-sub"><x-t>${esc(r.name || 'Пассажир')}</x-t> · ${requestType(r)} · мест: ${r.seats}${r.note ? ' · «' + esc(r.note) + '»' : ''}${r.match ? ' · <i class="tr-wait">по вашему маршруту</i>' : ''}</div>
         ${r.offer ? `<div class="tr-sub">Вы предложили ${requestPrice(r,r.offer.price,r.offer.currency)} · ${r.offer.status === 'accepted' ? '<i class="tr-ok">принято — телефон в боте</i>' : r.offer.status === 'declined' ? 'отказ' : 'ждёт ответа'}</div>` : `<button class="btn y sm" data-troffer="${r.id}" style="align-self:flex-start">💬 Предложить цену</button>`}</div>`;
 }
@@ -2339,11 +2413,8 @@ function trRequestSearch(st) {
   return `<div class="tr-search" id="rq-search">
     <div class="tr-row"><b>Поиск пассажиров</b>
       ${active?'<button class="btn sm" data-rq="clear">Сбросить</button>':''}</div>
-    <div class="tr-sf"><div class="col">
-      <input readonly data-rq="from" aria-label="Откуда" placeholder="🔵 Откуда" value="${esc(q.from)}">
-      <input readonly data-rq="to" aria-label="Куда" placeholder="🟡 Куда" value="${esc(q.to)}">
-    </div><button class="tr-swap" data-rq="swap" aria-label="Поменять местами">⇅</button></div>
-    ${searchDates(q)}
+    ${routePicker(q,true)}
+    ${searchDates(q,[...(st.requests||[]).filter(r=>!r.mine||!st.public),...(st.groups||[]).filter(r=>r.kind==='passenger'&&!r.carrier)].filter(r=>requestRank(r,q,paths)===0))}
     ${!active ? `<div class="tr-kinds tr-pop">${routes.map(([a,b])=>`<button class="chip" data-rq="route" data-from="${esc(a)}" data-to="${esc(b)}">${esc(a)} → ${esc(b)}</button>`).join('')}</div>` : ''}
     </div>${exact || `<div class="empty"><b>${active?'Точных совпадений пока нет':'Пока нет заявок'}</b></div>`}
     ${along}
@@ -2372,33 +2443,50 @@ function bindRequestSearch() {
   };
   if($('#rq-all')) $('#rq-all').onclick=clear;
 }
-function trGroups(kind) {
-  const q = TR.q;
-  return (TR.st.groups || []).filter(p => p.kind === kind && trServes(p, q.from, q.to) && (!q.day || (p.at && trDayOk(p)))
-    && (q.from || q.to || trDirOk(p)) && (kind === 'passenger' ? !p.carrier : q.kind === 'bus' ? p.carrier : !p.carrier) && !q.driver)
-    .sort((a, b) => (a.at || 9e12) - (b.at || 9e12)).slice(0, 40);
+function trGroups(kind,q=TR.q) {
+  return (TR.st.groups || []).filter(p => p.kind === kind && trServes(p, q.from, q.to) && (!q.day || (p.at && trDayOk(p,q)))
+    && (q.from || q.to || trDirOk(p)) && (kind === 'passenger' ? !p.carrier : !q.kind || (q.kind === 'bus' ? p.carrier : !p.carrier)) && !q.driver)
+    .sort((a, b) => (a.at || 9e12) - (b.at || 9e12));
+}
+function tripStatus(label,when,passenger=false){
+  return `<div class="mi-status"><span class="${passenger?'is-passenger':''}">${label}</span><b>${esc(when||'')}</b></div>`;
 }
 function trGroupCard(p) {
-  const n = p.kind === 'driver' ? (p.seats ? `свободно ${p.seats}` : '') : (p.people ? `${p.people} чел.` : '');
-  return `<div class="tr-box tr-grp"><div class="tr-row"><b class="tr-route"><x-t>${trCity(p.from)}</x-t> → <x-t>${trCity(p.to)}</x-t></b><span class="tr-src">${p.carrier ? '🚐 перевозчик' : '📣 из группы'}</span></div>
-    <div class="tr-row tr-sub"><span><x-t>${esc(p.when || 'время не указано')}</x-t></span><span>${n}</span></div>
-    ${p.text ? `<button type="button" class="group-expand" aria-expanded="false"><span class="tr-gtext" data-notr>${esc(p.text.trim())}</span></button>` : ''}
-    ${p.link && (p.phone || p.tg) ? `<button type="button" class="group-source" data-act="url" data-url="${esc(p.link)}" aria-label="Открыть в группе">↗ <x-t>${esc([p.name,p.chat].filter(Boolean).join(' · ') || 'Открыть в группе')}</x-t></button>`
-      : (p.name || p.chat) ? `<div class="group-source"><x-t>${esc([p.name,p.chat].filter(Boolean).join(' · '))}</x-t></div>` : ''}
-    ${p.phone_old ? '<div class="badge">📞 номер из прошлой заявки этого автора</div>' : ''}
-    ${trReach(p.phone, p.tg)}${p.link && !p.phone && !p.tg ? `<button class="btn sm" data-act="url" data-url="${esc(p.link)}">💬 Открыть в группе</button>` : ''}</div>`;
+  const driver=p.kind==='driver';
+  const n=driver?(p.seats?`свободно ${p.seats}`:''):(p.people?`${p.people} чел.`:'');
+  const minutes=Math.max(0,Math.floor((Date.now()/1000-p.ts)/60));
+  const age=!p.ts?'':minutes<1?'только что':minutes<60?minutes+' мин назад':minutes<1440?Math.floor(minutes/60)+' ч назад':Math.floor(minutes/1440)+' дн назад';
+  const source=[p.name,p.chat,age].filter(Boolean).join(' · ');
+  const text=(p.text||'').replace(/(?:\+?(?:373|38|40)[ \t-]*)?(?:\(?0?\d{2,3}\)?[ \t.-]*)\d(?:[ \t-]*\d){5,7}(?!\d)/g,m=>p.phone && !p.phone_old && p.phone.replace(/\D/g,'').endsWith(m.replace(/\D/g,'').replace(/^0/,''))?'':m).trim();
+  const label=p.carrier?'🚐 Перевозчик':driver?'🚗 Свободная машина':'🙋 Ищу машину';
+  return `<div class="tr-box tr-grp">
+    ${tripStatus(label,p.end ? p.when+'–'+p.end : p.when,!driver)}
+    <b class="tr-route"><x-t>${trCity(p.from)}</x-t> → <x-t>${trCity(p.to)}</x-t></b>
+    ${source?`<div class="mi-meta"><x-t>${esc(source)}</x-t></div>`:''}
+    ${n?`<div class="tr-sub">${n}</div>`:''}
+    ${text?`<button type="button" class="group-expand" aria-expanded="false"><span class="tr-gtext" data-notr>${esc(text)}</span></button>`:''}
+    ${p.phone_old?'<div class="badge">📞 номер из прошлой заявки этого автора</div>':''}
+    ${trReach(p.phone,p.tg)}
+    <div class="mi-source-actions">${p.link?`<button data-act="url" data-url="${esc(p.link)}">Открыть в группе ↗</button>`:''}
+    ${Number.isInteger(p.id)?`<button data-group-report="${p.id}">⚠ Не так?</button>`:''}</div></div>`;
 }
-function trFeedList() {
-  const q = TR.q, list = TR.st.feed.filter(t => trServes(t, q.from, q.to) && trDayOk(t) && (!q.kind || trVt(t) === q.kind) && (q.from || q.to || q.driver || trDirOk(t)) && (!q.driver || t.driver.id === q.driver));
-  const gr = trGroups('driver');
+function feedMatches(q) {
+  const list = TR.st.feed.filter(t => trServes(t, q.from, q.to) && trDayOk(t,q) && (!q.kind || trVt(t) === q.kind) && (q.from || q.to || q.driver || trDirOk(t)) && (!q.driver || t.driver.id === q.driver));
+  const gr = trGroups('driver',q);
+  return {list,gr,all:[...list,...gr]};
+}
+function trFeedList(){
+  const q=TR.q,{list,gr,all}=feedMatches(q);
+  const saved=(TR.st.subs||[]).some(x=>trIs(q.from,x.from)&&trIs(q.to,x.to));
+  const head=`<div class="mi-found"><b>${miText('Найдено','Rezultate','Знайдено')} ${all.length}</b>${q.from&&q.to?`<button data-save-search>${saved?'✓ Маршрут сохранён':'☆ Сохранить маршрут'}</button>`:''}</div>`;
   const grh = gr.length ? `<div class="lbl"><span>${q.kind === 'bus' ? '🚐 Перевозчики из групп' : '📣 Из групп Telegram и Viber'}</span></div>${gr.map(trGroupCard).join('')}` : '';
-  if (list.length || gr.length) return list.map(trCard).join('') + grh;
-  return `<div class="empty"><b>${q.from || q.to || q.day ? 'По этому маршруту машин пока нет' : 'Пока нет поездок'}</b></div>`;
+  if (list.length || gr.length) return head+list.map(trCard).join('') + grh;
+  return head+`<div class="empty"><b>${q.from || q.to || q.day ? 'По этому маршруту машин пока нет' : 'Пока нет поездок'}</b></div>`;
 }
 function trLogSearch() {
   clearTimeout(TR.logT); const q = TR.q; if (!q.from && !q.to) return;
   TR.logT = setTimeout(() => { const key = [q.from, q.to, q.day, q.kind].join('|'); if (key === TR.logK) return; TR.logK = key;
-    const found = $$('#tr-list .tr-card').length; api('tr/search', { method: 'POST', body: { from: q.from, to: q.to, day: q.day, kind: q.kind || '', found } }).catch(() => {}) }, 1500);
+    const found = $$('#tr-list .tr-card,#tr-list .tr-grp').length; api('tr/search', { method: 'POST', body: { from: q.from, to: q.to, day: q.day, kind: q.kind || '', found } }).catch(() => {}) }, 1500);
 }
 function trBindSearch() {
   const f = $('#trs-from'), t = $('#trs-to'), d = $('#trs-date'); if (!f) return;
@@ -2513,7 +2601,7 @@ const TR_DIRS = {
 const trDirs = () => TR.dirs || [];
 const trTheme = () => {
   const q = TR.tab==='reqs'?trRequestQuery:TR.q || {}, cs = [q.from, q.to].filter(Boolean);
-  for (const d of ['pmr', 'gag', 'ua']) if (cs.some(c => TR_DIRS[d].c.some(x => trIs(x, c)))) return d;
+  for (const d of ['pmr', 'gag', 'ua']) if (cs.some(c => territory(c)===d || TR_DIRS[d].c.some(x => trIs(x, c)))) return d;
   return trDirs().find(x => TR_DIRS[x]) || 'ua';
 };
 // популярные маршруты — одной кнопкой в поиск; свой регион (из рекламной ссылки) — первым
@@ -2851,8 +2939,8 @@ function trRender() {
     const q = TR.q;
     const subbed = (st.subs || []).some(x => trIs(q.from, x.from) && trIs(q.to, x.to));
     h = `<div class="tr-search"><datalist id="tr-cities">${trCities().map(c => `<option value="${c}">`).join('')}</datalist>
-        <div class="tr-sf"><div class="col"><input id="trs-from" list="tr-cities" readonly placeholder="🔵 Откуда" value="${esc(q.from)}"><input id="trs-to" list="tr-cities" readonly placeholder="🟡 Куда" value="${esc(q.to)}"></div><button class="tr-swap" id="trs-swap" aria-label="Поменять местами">⇅</button></div>
-        ${searchDates(q)}</div>
+        ${routePicker(q)}
+        ${searchDates(q,feedMatches({...q,day:'',time:''}).all)}</div>
       ${!q.from && !q.to ? `<div class="tr-kinds tr-pop">${trPop().slice(0, 10).map(([a, b]) => `<button class="chip" data-trpop="${esc(a)}|${esc(b)}">${esc(a)} → ${esc(b)}</button>`).join('')}</div>` : ''}
       <div class="tr-kinds">${[['', 'Все'], ['car', TR_VT.car[0]], ['bus', TR_VT.bus[0]], ['now', '⚡ Трансфер']].map(([k, l]) => `<button class="chip tog ${(q.kind || '') === k ? 'on' : ''}" ${k === 'now' ? 'data-trnow' : `data-trkind="${k}"`}>${l}</button>`).join('')}</div>
       <div class="tr-khint">${q.kind ? TR_VT[q.kind][1] : 'Нужно срочно — «⚡ Трансфер»: машина только под вас, сразу'}</div>
@@ -2936,6 +3024,9 @@ function trRender() {
   const avatar=panel.querySelector('.mi-face img');
   if(avatar){ avatar.onerror=()=>avatar.remove(); if(avatar.complete&&!avatar.naturalWidth) avatar.remove(); }
   if (TR.tab === 'feed') trBindSearch();
+  const dayChip=panel.querySelector('.tr-days [aria-pressed="true"]');
+  if(dayChip && dayChip.offsetLeft+dayChip.offsetWidth>dayChip.parentElement.clientWidth)
+    dayChip.parentElement.scrollLeft=Math.max(0,dayChip.offsetLeft-60);
   if (TR.tab === 'reqs' && st.driver) bindRequestSearch();
 }
 
@@ -3037,7 +3128,7 @@ async function trTrip(id) {
   $('#trb-minus').onclick = () => { seats = Math.max(1, seats - 1); upd() };
   $('#trb-plus').onclick = () => { seats = Math.min(t.free || 1, seats + 1); upd() };
   const pts=[t.from,...(t.stops||[]),t.to], q=TR.q||{};
-  const start=pts.findIndex(c=>trKey(c)===trKey(q.from)), end=pts.findIndex(c=>trKey(c)===trKey(q.to));
+  const start=pts.findIndex(c=>placeMatch(q.from,c)), end=pts.findLastIndex(c=>placeMatch(q.to,c));
   if(start>=0 && end>start && (start || end<pts.length-1)) $('#trb-msg').value=pts[start]+' → '+pts[end];
   $('#trb-go').onclick = async () => {
     try { const r = await api('tr/book', { method: 'POST', body: { pickup_point: pickupValue('trb'), trip_id: t.id, seats, name: $('#trb-name').value, phone: phoneValue('trb-phone'), msg: $('#trb-msg').value } });
@@ -3090,14 +3181,18 @@ const trCityPick = e => {
   if ($('#sheet').classList.contains('on')) { e.preventDefault(); return }
   e.preventDefault(); inp.blur(); haptic();
   const lab = (inp.closest('.field') && inp.closest('.field').querySelector('label')) ? inp.closest('.field').querySelector('label').textContent : (inp.placeholder || '').replace(/^[🔵🟡 ]+/u, '');
-  pickPlace(lab || 'Город', inp.id.startsWith('trs-'), v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })) });
+  pickPlace(inp.getAttribute('aria-label') || lab || 'Город', inp.id.startsWith('trs-'), v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })) });
 };
 document.addEventListener('pointerdown', trCityPick, true);
 document.addEventListener('focusin', trCityPick, true);
 $('#o-tr').onclick = async e => {
   const g = (sel) => e.target.closest(sel), act = async (path, body, msg) => { try { await api(path, { method: 'POST', body }); haptic('heavy'); if (msg) toast(msg); trLoad() } catch (er) { toast(er.message) } };
   let x;
-  if ((x = g('.group-expand'))) {
+  if ((x=g('[data-group-report]'))){
+    const id=Number(x.dataset.groupReport);
+    reportPost({id},()=>{TR.st.groups=TR.st.groups.filter(p=>p.id!==id);trRender()});
+  }
+  else if ((x = g('.group-expand'))) {
     const expanded=x.getAttribute('aria-expanded')==='true';
     x.setAttribute('aria-expanded',String(!expanded));
     if(expanded && x.getBoundingClientRect().top<0) x.scrollIntoView({block:'nearest'});
@@ -3126,7 +3221,7 @@ $('#o-tr').onclick = async e => {
   else if ((x = g('[data-trtab]'))) { haptic(); TR.tab = x.dataset.trtab; TR.view = null; trRender(); $('#o-tr').scrollTop = 0 }
   else if ((x = g('[data-trday]'))) {
     haptic(); const q=TR.tab==='reqs'?trRequestQuery:TR.q;
-    chooseSearchDay(q,q.day===x.dataset.trday?'':x.dataset.trday);
+    chooseSearchDay(q,q.day && searchDay(q.day)===searchDay(x.dataset.trday)?'':x.dataset.trday);
   }
   else if(g('[data-filter-clock]')){
     const q=TR.tab==='reqs'?trRequestQuery:TR.q;
@@ -3140,7 +3235,7 @@ $('#o-tr').onclick = async e => {
   else if (g('#mi-write')) { haptic(); trGroupDraft() }
   else if (g('#tr-invite')) { haptic(); trInvite() }
   else if (g('#tr-invcopy')) copy(trInviteLink(), 'Ссылка скопирована');
-  else if (g('[data-trsub]')) { const q = TR.q; if ((TR.st.subs || []).some(x => trIs(q.from, x.from) && trIs(q.to, x.to))) return toast('Уже подписаны — отписаться можно в профиле');
+  else if (g('[data-trsub],[data-save-search]')) { const q = TR.q; if ((TR.st.subs || []).some(x => trIs(q.from, x.from) && trIs(q.to, x.to))) return toast('Уже подписаны — отписаться можно в профиле');
     act('tr/sub', { from: q.from, to: q.to }, '🔔 Пришлём, как только появится машина') }
   else if ((x = g('[data-trsubdel]'))) { try { await api('tr/sub/' + x.dataset.trsubdel, { method: 'DELETE' }); toast('Подписка снята'); trLoad() } catch (er) { toast(er.message) } }
   else if ((x = g('[data-trrepeat]'))) { haptic(); trTripForm(TR.st.my_trips.find(t => t.id === +x.dataset.trrepeat)) }

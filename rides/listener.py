@@ -24,6 +24,7 @@ from telethon.tl.types import Channel, Chat
 from .db import RidesDB
 from .notifier import Notifier
 from .parsing import UNKNOWN, illegal_crossing, parse_message
+from .group_quality import group_noise
 from .group_phone import imported_post
 
 log = logging.getLogger("rides.listener")
@@ -189,6 +190,8 @@ class Watcher:
             return
         if illegal_crossing(text):
             log.info("Незаконный выезд — пропускаю: %s", text[:120].replace("\n", " "))
+            return
+        if group_noise(text):
             return
         p = parse_message(text)
         if not p.places or p.kind == UNKNOWN:

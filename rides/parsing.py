@@ -366,7 +366,8 @@ def _ua_to_ru(norm: str) -> str:
 
 
 def parse_message(text: str) -> Parsed:
-    norm = normalize(text)
+    from .group_quality import route_text
+    norm = normalize(route_text(text))
     if _UA_HINT.search(text):
         norm = _ua_to_ru(norm)
     p = Parsed(text=text)

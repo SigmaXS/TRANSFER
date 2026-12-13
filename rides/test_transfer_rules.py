@@ -2,6 +2,7 @@ import unittest
 
 from aiohttp import web
 
+from .places import GAGAUZIA
 from .transfers import can_review, currency_code, offer_amount, trip_serves
 
 
@@ -12,6 +13,16 @@ class TransferRules(unittest.TestCase):
         self.assertTrue(trip_serves(trip, "Днепропетровск", "Одесса"))
         self.assertFalse(trip_serves(trip, "Одесса", "Николаев"))
         self.assertFalse(trip_serves(trip, "Днестровск", "Кишинёв"))
+
+    def test_region_search(self):
+        for city in GAGAUZIA:
+            trip = dict(frm=city, dst="Кишинёв")
+            self.assertTrue(trip_serves(trip, "Гагаузия", "Кишинёв"), city)
+            self.assertFalse(trip_serves(trip, "Кишинёв", "Гагаузия"), city)
+        trip = dict(frm="Кишинёв", stops=["Comrat", "Конгаз"], dst="Вулканешты")
+        self.assertTrue(trip_serves(trip, "Кишинёв", "Гагаузия"))
+        self.assertTrue(trip_serves(trip, "Гагаузия", "Вулканешты"))
+        self.assertFalse(trip_serves(dict(frm="Одесса", dst="Кишинёв"), "Гагаузия", "Кишинёв"))
 
     def test_reviews(self):
         for status in ("pending", "accepted", "cancelled", "declined"):
