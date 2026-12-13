@@ -22,8 +22,9 @@ from .carrier import is_carrier
 from .db import DRIVER_ROLE, PASSENGER_ROLE, RidesDB, parse_windows
 from .filters import ROUTE, Filter, feed_key, matches, merge_duplicates, rank
 from .parsing import DRIVER, PASSENGER, parse_message
-from .places import PLACES, POPULAR, REGION_PLACES, RO_NAMES, resolve_place
-from .posts import format_post, post_from_bot, post_from_group, post_to_parsed, viber_links
+from .places import COORDS, PLACES, POPULAR, REGION_PLACES, RO_NAMES, resolve_place
+from .group_phone import imported_post
+from .posts import format_post, post_from_bot, post_to_parsed, viber_links
 from .timeparse import TZ, ago, trip_label, trip_window
 
 log_ = logging.getLogger("rides.webapp")
@@ -235,7 +236,7 @@ async def chat_to_post(db: RidesDB, notifier, msg: dict, username: str | None = 
     p = parse_message(text)
     if not p.places or p.kind not in (PASSENGER, DRIVER):
         return None
-    post = post_from_group(p, chat=CHAT_LABEL, link=None, posted=datetime.fromtimestamp(msg["ts"], TZ),
+    post = imported_post(p, chat=CHAT_LABEL, link=None, posted=datetime.fromtimestamp(msg["ts"], TZ),
                            author_id=uid, username=username, name=msg.get("name"))
     post["fingerprint"] = f"c:{msg['id']}"
     if post["expires_at"] < time.time():
@@ -417,7 +418,7 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         })
 
     async def places(_request):
-        return web.json_response({"popular": POPULAR, "all": sorted(PLACES),
+        return web.json_response({"popular": POPULAR, "all": sorted(PLACES), "coords": COORDS,
                                   "ro": {k: v for k, v in RO_NAMES.items() if k in PLACES}, "regions": list(REGION_PLACES)})
 
     async def set_role(request):
@@ -848,6 +849,11 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         return web.FileResponse(GO_PAGE.parent / "i18n.tsv", headers={"Content-Type": "text/plain; charset=utf-8",
                                                                       "Cache-Control": "no-cache"})
 
+    async def fleet_asset(request):
+        return web.FileResponse(PAGE.parent / request.match_info["asset"],
+                                headers={"Cache-Control": "no-cache"})
+
+    app.router.add_get(r"/app/{asset:cars\.js|fleet\.png}", fleet_asset)
     app.router.add_get("/app/i18n.tsv", i18n)
     app.router.add_get("/app", page)
     app.router.add_get("/app/", page)

@@ -24,7 +24,7 @@ from telethon.tl.types import Channel, Chat
 from .db import RidesDB
 from .notifier import Notifier
 from .parsing import UNKNOWN, illegal_crossing, parse_message
-from .posts import post_from_group
+from .group_phone import imported_post
 
 log = logging.getLogger("rides.listener")
 SOURCES_FILE = Path(__file__).with_name("sources.txt")
@@ -205,7 +205,7 @@ class Watcher:
         sender = await msg.get_sender()
         name = " ".join(x for x in (getattr(sender, "first_name", None),
                                     getattr(sender, "last_name", None)) if x) or None
-        post = post_from_group(p, chat=title, link=message_link(chat, msg.chat_id, msg.id),
+        post = imported_post(p, chat=title, link=message_link(chat, msg.chat_id, msg.id),
                                posted=msg.date, author_id=getattr(sender, "id", None),
                                username=getattr(sender, "username", None), name=name)
         if not notify and post["expires_at"] < time.time():

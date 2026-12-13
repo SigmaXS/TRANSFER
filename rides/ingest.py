@@ -21,7 +21,7 @@ from .db import RidesDB
 from .notifier import Notifier
 from .parsing import DRIVER, PASSENGER, parse_message
 from .places import find_places
-from .posts import post_from_group
+from .group_phone import imported_post
 from .timeparse import TZ
 
 log = logging.getLogger("rides.ingest")
@@ -167,7 +167,7 @@ async def process(db: RidesDB, notifier: Notifier, title: str, text: str,
     now = time.time()
     if not posted_ts or posted_ts > now + 600 or posted_ts < now - 3 * 86400:
         posted_ts = now
-    post = post_from_group(p, chat=f"Viber · {group}"[:80], link=None,
+    post = imported_post(p, chat=f"Viber · {group}"[:80], link=None,
                            posted=datetime.fromtimestamp(posted_ts, TZ),
                            author_id=None, username=None, name=sender)
     if history and post["expires_at"] < now:

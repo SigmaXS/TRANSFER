@@ -324,7 +324,7 @@ async def paste_done(msg: Message, state: FSMContext):
 
 @router.message(PasteForm.active, F.text | F.caption)
 async def paste_item(msg: Message, state: FSMContext, rides_db: RidesDB, notifier):
-    from .posts import post_from_group
+    from .group_phone import imported_post
     text = msg.text or msg.caption
     p = parse_message(text)
     if not p.places or p.kind not in (PASSENGER, DRIVER):
@@ -334,7 +334,7 @@ async def paste_item(msg: Message, state: FSMContext, rides_db: RidesDB, notifie
     label = (await state.get_data()).get("label", "Viber")
     origin = msg.forward_origin
     author = getattr(getattr(origin, "sender_user", None), "username", None)
-    post = post_from_group(p, chat=label, link=None, posted=msg.forward_date or msg.date,
+    post = imported_post(p, chat=label, link=None, posted=msg.forward_date or msg.date,
                            author_id=None, username=author, name=None)
     saved = await rides_db.save_post(post)
     if not saved:

@@ -249,7 +249,7 @@ a{color:inherit;text-decoration:none}
 .tr-sf input{width:100%;box-sizing:border-box;background:#0B1730;border:1px solid #1E3A66;border-radius:12px;padding:11px 12px;color:var(--tx);font-size:15px}
 .tr-swap{width:42px;height:42px;border-radius:50%;background:#1E78FF;color:#fff;font-size:19px;flex:none}
 .tr-days{display:flex;gap:6px;overflow-x:auto;align-items:center}.tr-days .chip.on{background:#FFD500;color:#0B2A55;border-color:#FFD500}.tr-days input{color-scheme:dark;max-width:150px}
-.tr-ask{width:100%;padding:13px;border-radius:16px;border:1.5px dashed #FFD500;color:#FFD500;font-weight:800;font-size:15px;margin-bottom:10px;background:rgba(255,213,0,.06)}
+.tr-ask{width:100%;padding:13px;border-radius:16px;font-weight:800;font-size:15px;margin-bottom:10px}
 .tr-trust{display:flex;gap:5px;flex-wrap:wrap}.tr-trust span{font-size:11px;font-weight:700;border-radius:7px;padding:2px 7px;background:#123B2A;color:#4ADE80}.tr-trust .b{background:#132E55;color:#8EC5FF}.tr-trust .y{background:#3A3310;color:#FFD500}
 .tr-line{display:flex;flex-direction:column;margin:8px 0 2px}.tr-line>div{position:relative;padding:0 0 12px 24px}.tr-line>div:last-child{padding-bottom:0}
 .tr-line>div::before{content:'';position:absolute;left:6px;top:14px;bottom:-2px;width:2px;background:#2A5BA8}.tr-line>div:last-child::before{display:none}
@@ -301,6 +301,9 @@ a{color:inherit;text-decoration:none}
 .tr-rep td,.tr-rep th{padding:5px 6px;text-align:left;font-size:13px;border-bottom:1px solid var(--line)}.tr-rep th{color:var(--mut);font-weight:600}
 .tr-rep{width:100%;border-collapse:collapse}
 .tr-grp{border-style:dashed}
+.tr-grp .tr-number{display:flex;align-items:center;gap:10px;min-height:44px;background:none;border:0;padding:0;color:var(--tx);font:700 18px system-ui;font-variant-numeric:tabular-nums;cursor:pointer}
+.tr-number svg{width:17px;height:17px;opacity:.75}
+.tr-grp .tr-reach{margin-top:0}
 .tr-src{font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap}
 .tr-gtext{font-size:13px;color:var(--tx2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;margin:4px 0}
 .tr-pop{margin-top:8px}.tr-pop .chip{font-size:12.5px}
@@ -321,7 +324,15 @@ a{color:inherit;text-decoration:none}
 #o-tr .tr-pop button{scroll-snap-align:start}
 #o-tr :is(.tr-pop,.tr-days,.tr-kinds) button{min-height:38px}
 #o-tr .tr-route{text-shadow:none;letter-spacing:-.35px;overflow-wrap:anywhere}
-#o-tr .tr-ask{border:1px solid #ffce1645;background:#ffce1612;color:#ffe189}
+#o-tr .tr-ask{display:grid;gap:7px;text-align:left;border:1px solid #304c69;background:#102339;color:#f1f7ff}
+#o-tr .tr-ask strong{font-size:17px}
+#o-tr .tr-ask span{font-size:14px;line-height:1.4;font-weight:400;color:var(--tx2)}
+#o-tr .tr-ask b{display:block;margin-top:5px;padding:13px 8px;text-align:center;border-radius:12px;border:1px solid #4689bd;background:#173c60;color:#e3f4ff;font-weight:800}
+#o-tr .tr-ask:active b{background:#20517d}
+@media(prefers-reduced-motion:no-preference){
+  #o-tr .tr-ask b{animation:miAskGlow 4s ease-in-out infinite}
+  @keyframes miAskGlow{0%,75%,100%{border-color:#4689bd;box-shadow:0 0 0 transparent}37%{border-color:#83ceff;box-shadow:0 0 12px #49aeff38}}
+}
 #o-tr .tr-nav{background:#0d1c2efa;border-color:#ffffff16;box-shadow:0 -8px 24px #03091433}
 #o-tr .tr-nav .on i{background:#ffce1620}
 #o-tr button:focus-visible{outline:2px solid #ffce16;outline-offset:2px}
@@ -428,6 +439,184 @@ a{color:inherit;text-decoration:none}
 .mi-admin .tile .l:first-letter{text-transform:uppercase}
 .mi-profile .tr-photos img{cursor:zoom-in}
 #o-tr .tr-nav{background:#0d1c2e}
+
+#o-tr .mi-urgent{gap:12px}
+.mi-urgent .qh{padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.mi-urgent .field{min-width:0;margin:0;padding:10px}
+.mi-urgent .field input{min-width:0;width:100%;font-size:16px;padding-inline:0}
+.mi-urgent .mi-passengers{grid-template-columns:minmax(85px,1fr) minmax(0,2fr)}
+.mi-urgent .tr-when{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mi-urgent .tr-when .chip{min-height:44px;padding:6px 3px;white-space:normal;font-size:14px;text-align:center;justify-content:center}
+.mi-urgent .tr-big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+.mi-urgent .tr-big .tr-ic{width:100%;height:68px;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;font-size:13px}
+.mi-urgent .tr-big .tr-ic:only-child{grid-column:1/-1;flex-direction:row;height:50px;gap:10px;background:#174772;color:white;font-size:16px}
+.mi-profile .tr-photos .tr-ph:not(.tr-add):first-child:nth-last-child(2){width:calc(100% - 96px)}
+.mi-profile .tr-photos .tr-add:last-child:not(:only-child){width:88px}
+@media(max-width:360px){.mi-urgent .qh{grid-template-columns:1fr}}
+
+.fleet-pic{flex:none;width:88px;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 70%,#3269a16b,transparent 68%)}
+.fleet-pic.large{width:100%;height:166px;scroll-snap-align:start}
+.fleet-pic i{width:100%;max-width:207px;aspect-ratio:5/4;background:url('/app/fleet.png') no-repeat;background-size:400% 500%}
+#vehicle-editor [hidden],#vehicle-editor + [hidden]{display:none!important}
+#vehicle-editor{min-width:0}
+#vc-preview{text-align:center;overflow-wrap:anywhere}
+#vc-preview strong{display:block;font-size:19px;margin:0 0 14px}
+.vc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#o-tr .vc-grid .field{min-width:0;padding:9px;margin:0;display:grid;gap:4px}
+.vc-grid span{font-size:12px;color:var(--tx2)}
+.vc-grid select,#vc-find{display:block;min-width:0;width:100%;font:600 16px system-ui;color:#f1f6ff;background:transparent;border:none;color-scheme:dark;text-overflow:ellipsis}
+.vc-grid option{background:#152b44}
+#vc-find{border-radius:12px;padding:11px 12px;margin-bottom:9px;background:#0d2035;border:1px solid #365370;font-weight:400}
+#vc-results{max-height:180px;overflow:auto;margin-bottom:6px}
+#vc-results button,#vc-mode{width:100%;min-height:44px;background:transparent;border:0;color:#99d3ff;font-size:15px}
+#vc-results button{text-align:left;border-bottom:1px solid #ffffff1c}
+#vc-colors{display:flex;justify-content:space-between;gap:3px;flex-wrap:wrap;margin-top:12px}
+#vc-colors button{flex:1;max-width:36px;min-width:22px;aspect-ratio:1;padding:0;border-radius:50%;border:1px solid #ffffff55;box-shadow:inset 0 4px 6px #ffffff45}
+#vc-colors button[aria-pressed=true]{outline:2px solid #ffd000;outline-offset:2px}
+#vc-colors button[aria-pressed=true]::after{content:"✓";color:white;text-shadow:0 1px 3px black;font-weight:bold}
+#o-tr .tr-drv .t{overflow-wrap:anywhere}
+#o-tr .tr-box:has(#vehicle-editor) .qh{padding:0}
+#o-tr .tr-box:has(#vehicle-editor) .qh .field{min-width:0}
+
+.trip-date-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#o-tr .trip-date-fields .field{display:flex;flex-direction:column;justify-content:space-between;min-width:0;padding:10px;margin:0}
+.trip-date-fields span{font-size:12px;color:var(--tx2)}
+.trip-date-fields button,.trip-date-fields input[type=date]{width:100%;min-width:0;padding:0;background:none;border:0;color:var(--tx);font-size:15px;text-align:left;min-height:36px}
+.tr-clock{width:min(330px,90vw);background:#132840;color:#fff;border:1px solid #38516b;border-radius:22px;padding:20px;color-scheme:dark}
+.tr-clock::backdrop{background:#020812bb}
+.tr-clock form{display:grid;gap:12px;text-align:center}
+.tr-clock input{width:100%;min-width:0;padding:12px;font-size:24px;border-radius:12px;border:1px solid #426484;background:#08192b;text-align:center}
+.tr-clock button{min-height:44px}
+#o-tr .tr-days .chip{flex-shrink:0}
+#o-tr .tr-days{max-width:100%}
+#o-tr .request-heading{display:grid;gap:5px}
+#o-tr .request-heading .tr-sub{color:#acd5ff;font-weight:600}
+#o-tr .trip-date-fields button{overflow-wrap:anywhere}
+/* Shared spacing in transfer tabs and detail forms */
+#o-tr :is(.tr-card,.tr-box,.tr-search,.tr-bk,.tr-row,.mi-page,.field){min-width:0;max-width:100%;box-sizing:border-box}
+#o-tr .tr-box{gap:12px}
+#o-tr .tr-box .qh,#o-tr .trip-date-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;padding:0;margin:0}
+#o-tr .tr-box .field{display:flex;flex-direction:column;justify-content:space-between;gap:4px;margin:0;padding:10px 12px;min-height:68px;border-radius:14px;text-align:left}
+#o-tr .tr-box .field[hidden]{display:none}
+#o-tr .tr-box .field :is(label,span):not(.dial-row){margin:0;color:var(--tx2);font-size:12px;line-height:1.3}
+#o-tr .tr-box .field :is(input,select,textarea),#o-tr .trip-date-fields button{min-width:0;max-width:100%;box-sizing:border-box;margin:0;padding:0;font-size:16px;line-height:1.35;min-height:26px;text-align:left;color:var(--tx)}
+#o-tr .tr-box .field :is(input,select){width:100%;text-overflow:ellipsis}
+#o-tr .field input[type=date]::-webkit-date-and-time-value{text-align:left}
+#o-tr .trip-date-fields button{font-weight:600;font-size:14px}
+#o-tr .tr-box .field:focus-within,.field:focus-within .dial-box{border-color:#63aff5}
+#o-tr :is(.tr-row,.tr-bk){flex-wrap:wrap;row-gap:6px;align-items:center}
+#o-tr :is(.tr-row,.tr-bk,.tr-card,.tr-box,.tr-sub,.mi-admin,.mi-profile) :is(b,span,x-t,p,.t),#o-tr .tr-sub{overflow-wrap:anywhere;min-width:0;max-width:100%;line-height:1.38}
+#o-tr .tr-bk .t{flex:1 1 135px}
+#o-tr :is(.tr-box,.tr-search,.tr-card)>.lbl{margin:4px 0 0;padding:0}
+#o-tr .tr-row .btn{white-space:normal}
+#o-tr .tr-box>.btn:not(.sm){width:100%;min-height:46px}
+#o-tr .tr-box>p{margin:0}
+#o-tr .mi-tabs button{overflow-wrap:anywhere;line-height:1.3}
+#o-tr .tr-reach{row-gap:8px}
+#o-tr .tr-reach .tr-ic{min-width:40px}
+#o-tr .tr-box .tr-reach:not(.tr-big) .tr-ic{flex:0 0 40px}
+#o-tr .tr-reach:not(.tr-big) .btn:first-child:not(.tr-ic){flex:1 1 auto}
+#o-tr .tr-box .field input[list]::-webkit-calendar-picker-indicator{display:none}
+#o-tr .tr-box .field input[list]{cursor:pointer}
+#o-tr .tr-box .field .dial-row input,.dial-row input{flex:1;min-width:0;width:0;min-height:34px}
+.dial-row{display:flex;align-items:center;gap:10px;min-width:0;width:100%}
+.dial-box{flex:none;position:relative;display:grid;place-items:center;background:#1c3756;border:1px solid #35577a;border-radius:9px;min-width:94px;min-height:36px;color:#e3f3ff}
+.dial-box b{font:600 14px system-ui;white-space:nowrap}
+#o-tr .tr-box .field .dial-box select,.dial-box select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.dial-box select option{color:#111;background:white}
+.row:has(#cr-phone),.row2:has(.dial-row){flex-wrap:wrap}
+.row:has(#cr-phone) .dial-row,.row2 .field:has(.dial-row){flex:1 1 100%}
+.pickup-field{display:grid;gap:6px;min-width:0}
+.pickup-field small{color:var(--tx2);font-size:12px;line-height:1.4}
+#o-tr .pickup-field .btn,#sh-geo{min-height:42px;white-space:normal;line-height:1.35;background:#163550;color:#aad9ff;border:1px solid #31587f}
+#sh-geo{margin-top:8px;flex:none}
+#sh-list{min-height:0;overflow-y:auto}
+#sh-list .it{text-align:left}
+@media(max-width:365px){
+ #o-tr .tr-box .qh,#o-tr .trip-date-fields{gap:8px}
+ #o-tr .tr-box .field{padding:9px 8px}
+ #o-tr .tr-box .qh:has(#trf-plate),#o-tr .tr-box .qh:has(#trt-pickup),#o-tr .trip-date-fields{grid-template-columns:1fr}
+ #o-tr .tr-box .tr-reach:not(.tr-big) .tr-ic{flex-basis:36px;min-width:36px}
+}
+#o-tr .tr-box .qh:has(.dial-row){grid-template-columns:1fr}
+
+#o-tr .tr-nav button{position:relative;min-width:0;line-height:1.25}
+#o-tr .tr-nav .n{position:absolute;top:0;left:calc(50% + 13px);margin:0;line-height:16px}
+#o-tr .tr-bk:has([data-tracc]){display:grid;grid-template-columns:1fr auto;align-items:stretch}
+#o-tr .tr-bk:has([data-tracc]) .t{grid-column:1/-1}
+#o-tr .tr-bk :is([data-tracc],[data-trdec]){min-height:40px}
+#o-tr [data-trsub]{display:block;line-height:1.4;white-space:normal}
+#o-tr [data-trsub] x-t{display:block;font-weight:600}
+#o-tr .tr-kinds:not(.tr-pop){display:flex;flex-wrap:wrap;padding:0;margin:0 0 10px}
+#o-tr .tr-kinds:not(.tr-pop) .chip{flex:1 0 auto;padding:8px 9px}
+#o-tr .tr-box>.tr-sub,#o-tr .tr-box>p{line-height:1.5}
+#o-tr .tr-box>b,#o-tr .tr-route,#o-tr .tr-row>b,#o-tr .tr-hero b{text-shadow:none}
+#o-tr .tr-box .field textarea{resize:vertical;min-height:47px;line-height:1.45}
+#o-tr .tr-hero span{line-height:1.45}
+#o-tr .tr-box .field .dial-row input{min-height:36px}
+#o-tr .tr-box .field .dial-row input::placeholder{font-size:14px}
+@media(max-width:370px){
+ #o-tr .tr-kinds:not(.tr-pop){display:grid;grid-template-columns:1fr 1fr}
+ #o-tr .tr-kinds:not(.tr-pop) .chip{white-space:normal}
+ #o-tr .tr-nav button{font-size:10px}
+}
+
+#o-tr:has(.compact-request) .tr-hero{display:none}
+#o-tr .compact-request{gap:9px;padding:13px}
+#o-tr .compact-request .field{min-height:57px;gap:2px;padding:7px 9px}
+#o-tr .compact-request .rq-route{grid-template-columns:1.16fr 1fr;gap:8px;align-items:stretch}
+#o-tr .compact-request .pickup-field button{width:44px;height:44px;padding:0;border-radius:13px;font-size:19px}
+#o-tr .compact-request .pickup-field button[aria-pressed=true]{background:#165346;border-color:#4ac7a8;color:white}
+.rq-pin-info{font-size:12px;color:var(--tx2);line-height:1.35}
+.rq-pin-info:empty{display:none}
+#o-tr .tr-box.compact-request .qh.rq-contact{grid-template-columns:60px minmax(0,1fr);gap:8px}
+#o-tr .compact-request .dial-box{min-width:78px;min-height:32px}
+#o-tr .compact-request .dial-box b{font-size:12px}
+#o-tr .compact-request .dial-row{gap:6px}
+#o-tr .compact-request .field textarea{min-height:25px}
+#o-tr .compact-request .field textarea:focus{min-height:58px}
+@media(max-width:359px){
+ #o-tr .tr-box.compact-request .qh.rq-contact{grid-template-columns:1fr}
+ #o-tr .compact-request .rq-route{grid-template-columns:1fr}
+}
+
+#o-tr .compact-request .rq-route .field:first-child{position:relative;padding-right:46px}
+.compact-request .pickup-field{position:absolute;right:2px;top:50%;transform:translateY(-50%)}
+#o-tr .compact-request .pickup-field button{border:0;border-left:1px solid #ffffff21;border-radius:0 12px 12px 0;background:transparent;min-height:36px;height:36px;font-size:17px}
+#o-tr .compact-request .pickup-field button[aria-pressed=true]{background:#155345;color:#7ef0c0}
+.rq-types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border:0;padding:0;margin:0;min-width:0}
+.rq-types legend{padding:0;margin-bottom:6px;color:var(--tx2);font-size:13px}
+.rq-types label{position:relative;cursor:pointer}
+.rq-types input{position:absolute;opacity:0;width:100%;height:100%;inset:0;cursor:pointer;margin:0}
+#o-tr .rq-types span{display:flex;justify-content:center;align-items:center;text-align:center;border:1px solid #34506a;border-radius:12px;min-height:40px;background:#102036;font-size:13px;font-weight:600;padding:4px}
+#o-tr .rq-types input:checked+span{border-color:#ffcf18;color:#ffdb55;background:#383629}
+.rq-types input:focus-visible+span{outline:2px solid white}
+#o-tr .rq-price-note{font-size:12px;color:#b7d8fc;margin:0}
+#o-tr #trf-vt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#o-tr #trf-vt button{font-size:12px;padding:7px 2px;overflow-wrap:anywhere}
+
+#o-tr .mi-bonus summary{background:linear-gradient(115deg,#392f1b,#243149);border:1px solid #ffc94060;color:#ffdc72;gap:11px;padding:14px 12px}
+.mi-bonus summary>svg,.mi-write>svg{width:25px;height:25px;flex:none}
+.mi-bonus summary strong,.mi-write strong{display:block;font-size:15px;line-height:1.3}
+.mi-bonus summary small,.mi-write small{display:block;margin-top:4px;font-size:12px;line-height:1.35;color:#bfd3eb}
+#o-tr .mi-bonus summary:after{font-size:21px;content:'›'}
+#o-tr .mi-bonus[open] summary:after{transform:rotate(90deg)}
+#o-tr .mi-bonus .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
+#o-tr .mi-bonus .tile{padding:6px 3px;overflow-wrap:anywhere;text-align:center;min-height:0;font-size:11px}
+#o-tr .mi-bonus .tile .l{font-size:11px}
+#o-tr .mi-write{border-color:#487fb7;background:#193b5d;color:#e6f3ff}
+#o-tr .mi-write svg{color:#99d5ff}
+#o-tr .mi-draft .field[hidden]{display:none!important}
+#gd-kind{background:#102036;border:0;color-scheme:dark}
+.gd-opt{display:flex;align-items:center;gap:9px;min-height:38px;font-size:14px}
+.gd-opt input{width:19px;height:19px;accent-color:#ffcf18}
+#gd-preview{border-radius:12px;padding:12px;background:#0c1e31;border:1px solid #355475;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:14px}
+#o-tr .mi-draft .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#o-tr .mi-draft .acts button{min-width:0;white-space:normal;padding:9px 4px;min-height:44px}
+/* Compact vehicle thumbnail in the driver's profile only. */
+#o-tr .mi-profile .fleet-pic.large{height:88px;margin:-4px auto;max-width:160px}
+#o-tr .mi-profile .fleet-pic.large i{max-width:110px}
+#o-tr .mi-profile .car-art.big{height:80px;max-width:154px;padding:4px 8px;align-self:center}
 </style>
 </head>
 <body>
@@ -581,6 +770,7 @@ a{color:inherit;text-decoration:none}
 <div class="sheet" id="sheet"><div class="box">
   <div class="grab"></div>
   <div class="field" style="margin:0"><label id="sh-title">Откуда</label><input id="sh-q" placeholder="Город или село" autocomplete="off"></div>
+  <button type="button" id="sh-geo" class="btn sm">📍 Определить город по GPS</button>
   <div class="list grp" id="sh-list"></div>
 </div></div>
 
@@ -592,6 +782,7 @@ a{color:inherit;text-decoration:none}
 </nav>
 <div class="toast" id="toast"></div>
 
+<script src="/app/cars.js"></script>
 <script>
 // значки Viber и WhatsApp вместо 💜 и 🟢
 const IC_VB = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7360F2" d="M12 1.8c-5.6 0-9.6 1.6-9.6 8.6 0 4.6 1.7 6.8 4.8 7.8V22l3.4-3.3H12c5.6 0 9.6-1.6 9.6-8.3S17.6 1.8 12 1.8z"/><path fill="#fff" d="M9 6.4c-.3-.3-.8-.3-1.1 0l-.9.8c-.5.5-.6 1.3-.2 2.1 1.4 2.9 3.2 4.8 6 6.3.8.4 1.6.3 2.1-.2l.8-.9c.3-.3.3-.8 0-1.1l-1.4-1.2c-.3-.3-.8-.2-1.1.1l-.5.6c-1.4-.7-2.5-1.8-3.2-3.2l.6-.5c.3-.3.4-.8.1-1.1z"/><path fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" d="M12.6 5.4a4.7 4.7 0 0 1 4.4 4.5M12.6 7.5a2.5 2.5 0 0 1 2.3 2.4"/></svg>';
@@ -611,7 +802,7 @@ const haptic = t => { try { tg.HapticFeedback.impactOccurred(t || 'light') } cat
 const I18N = { lang: 'ru', map: null, re: null, busy: false };
 const CYR = /[А-Яа-яЁёІіЇїЄєҐґ]/, LET = /[A-Za-zА-Яа-яЁёІіЇїЄєҐґ]/;
 function i18nText(s) {
-  if (!I18N.re || !s || !CYR.test(s)) return s;
+  if (I18N.lang==='ru' || !I18N.re || !s || !CYR.test(s)) return s;
   const w = i18nPart(s); if (w !== s || !s.includes('«')) return w;
   return s.split(/(«[^»]*»)/).map((p, i) => i % 2 ? p : i18nPart(p)).join('');
 }
@@ -971,7 +1162,8 @@ function renderEdit() {
     <div class="field" style="display:flex;align-items:center;justify-content:space-between"><label>${E.kind === 'driver' ? 'Свободных мест' : 'Человек'} (0 — не указано)</label><div class="stepper"><button id="e-minus">−</button><b id="e-count">${E.count}</b><button id="e-plus">＋</button></div></div>
     <div class="field"><label>Что было не так (для журнала, необязательно)</label><input id="e-reason" placeholder="Например: это пассажир, а не машина"></div>
     <button class="fab" id="e-save">💾 Сохранить</button>`;
-  const keep = () => { E.time = $('#e-time').value; E.phone = $('#e-phone').value; E.reason = $('#e-reason').value };
+  dialField('e-phone');
+  const keep = () => { E.time = $('#e-time').value; E.phone = phoneValue('e-phone'); E.reason = $('#e-reason').value };
   $('#e-reason').value = E.reason || '';
   $('#e-kind').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; keep(); E.kind = b.dataset.k; renderEdit() };
   $('#e-days').onclick = e => { const b = e.target.closest('[data-eday]'); if (!b) return; keep(); E.day = b.dataset.eday; renderEdit() };
@@ -1054,10 +1246,10 @@ const chatReady = () => { const p = P(); return (S.me && S.me.is_admin) || (!!(p
 function renderChatReg() {
   const need = !chatReady();
   $('#chat-reg').hidden = !need; $('.chatbar').style.display = need ? 'none' : '';
-  if (need) { const p = P(); $('#cr-name').value = $('#cr-name').value || p.name || (S.me && S.me.name) || ''; $('#cr-phone').value = $('#cr-phone').value || p.phone || store.get('phone', '') }
+  if (need) { const p = P(); $('#cr-name').value = $('#cr-name').value || p.name || (S.me && S.me.name) || ''; $('#cr-phone').value = phoneValue('cr-phone') || p.phone || store.get('phone', ''); dialField('cr-phone') }
 }
 $('#cr-save').onclick = async () => {
-  const name = $('#cr-name').value.trim(), phone = $('#cr-phone').value.trim();
+  const name = $('#cr-name').value.trim(), phone = phoneValue('cr-phone');
   if (!name) { $('#cr-name').focus(); return toast('Укажите имя') }
   if (phone.replace(/\D/g, '').length < 8) { $('#cr-phone').focus(); return toast('Укажите телефон') }
   try { const r = await api('profile', { method: 'POST', body: { ...P(), name, phone } }); S.me.profile = r.profile; store.set('phone', phone); haptic('heavy'); renderChatReg(); $('#chat-in').focus() }
@@ -1126,12 +1318,157 @@ const placeSk = s => norm(s).replace(/[a-zа-яёіїєґ]/g, c => SK_MAP[c] ?? 
 function lev(a, b) { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length][b.length] }
+// Country code and national number stay separate until submission.
+const dialCodes = [
+  ['MD','373','🇲🇩'],['UA','380','🇺🇦'],['RO','40','🇷🇴'],['RU','7','🇷🇺'],['PL','48','🇵🇱'],
+  ['DE','49','🇩🇪'],['IT','39','🇮🇹'],['FR','33','🇫🇷'],['GB','44','🇬🇧'],['ES','34','🇪🇸'],
+  ['CZ','420','🇨🇿'],['BG','359','🇧🇬'],['TR','90','🇹🇷'],['AT','43','🇦🇹'],['IL','972','🇮🇱'],
+  ['HU','36','🇭🇺'],['GR','30','🇬🇷'],['NL','31','🇳🇱'],['BE','32','🇧🇪'],['US','1','🇺🇸'],['','','🌐']
+];
+function phoneValue(id) {
+  const input=$('#'+id), sel=$('#'+id+'-dial');
+  const raw=input.value.trim();
+  if(!sel) return raw;
+  let digits=raw.replace(/\D/g,'');
+  if(!digits) return '';
+  if(raw.startsWith('+') || digits.startsWith('00')) return digits.length>3?'+'+digits.replace(/^00/,''):'';
+  const code=sel.value;
+  if(['373','380','40','44','49','33','90','43','972','31','32','359'].includes(code)) digits=digits.replace(/^0/,'');
+  if(code==='7' && digits.length===11) digits=digits.replace(/^8/,'');
+  return digits?'+'+code+digits:'';
+}
+function dialField(id) {
+  const input=$('#'+id); if(!input) return;
+  let select=$('#'+id+'-dial');
+  if(!select){
+    const row=document.createElement('div');
+    row.className='dial-row';
+    input.before(row);
+    row.innerHTML='<div class="dial-box"><b data-notr></b><select aria-label="Код страны" id="'+id+'-dial"></select></div>';
+    row.append(input);
+    select=row.querySelector('select');
+    input.autocomplete='tel-national';
+    input.inputMode='tel';
+    input.setAttribute('aria-label',i18nText('Телефон'));
+    input.placeholder=i18nText('Номер телефона');
+    const names=Intl.DisplayNames ? new Intl.DisplayNames([I18N.lang||'ru'],{type:'region'}) : null;
+    for(const [iso,code,flag] of dialCodes)
+      select.add(new Option(flag+' '+(iso?(names?.of(iso)||iso):i18nText('Другая страна'))+'  +'+code,code));
+    select.value=store.get('mi_country','373');
+    select.onchange=()=>{store.set('mi_country',select.value); refresh();input.focus()};
+    input.oninput=()=>split(false);
+  }
+  function refresh(){
+    const entry=dialCodes.find(x=>x[1]===select.value);
+    select.previousElementSibling.textContent=entry[2]+' +'+entry[1]+' ▾';
+  }
+  function split(initial) {
+    const raw=input.value.trim(), digits=raw.replace(/\D/g,'').replace(/^00/,'');
+    const international=/^(\+|00)/.test(raw);
+    const known=dialCodes.find(([,c])=>c && digits.startsWith(c) &&
+      (international || (['373','380','40'].includes(c) && digits.length===(c==='380'?12:11))));
+    if(known && digits.length>=known[1].length){
+      select.value=known[1];input.value=digits.slice(known[1].length);
+    } else if(international && digits.length>3 && !known){
+      select.value='';input.value=digits;
+    } else if(initial && /^0\d{9}$/.test(digits)) select.value='380';
+    else if(initial && /^0?[67]\d{7}$/.test(digits)) select.value='373';
+    refresh();
+  }
+  split(true);
+}
+function locateOnce() {
+  return new Promise((resolve,reject)=>{
+    if(!navigator.geolocation) return reject();
+    navigator.geolocation.getCurrentPosition(({coords})=>resolve([coords.latitude,coords.longitude]),reject,
+      {enableHighAccuracy:true,maximumAge:0,timeout:13000});
+  });
+}
+function nearestPlace([lat,lon]) {
+  let result='',best=12;
+  for(const [city,[a,b]] of Object.entries(S.places?.coords || {})){
+    const km=111.2*Math.hypot(lat-a,(lon-b)*Math.cos(lat*Math.PI/180));
+    if(km<best){best=km;result=city}
+  }
+  return result;
+}
+const attachedPoints = new WeakMap();
+function pickupField(prefix) {
+  const phone=$('#'+prefix+'-phone'), origin=$('#'+prefix+'-from');
+  const box=document.createElement('div');
+  box.className='pickup-field';
+  const label=prefix==='trn'?'Точку получит диспетчер при отправке заявки.':'Точку получит водитель только после подтверждения поездки.';
+  box.innerHTML='<button type="button" class="btn sm"></button><small></small>';
+  const anchor=origin || phone;
+  const compact=prefix==='trq';
+  const row=anchor.closest('.qh') || anchor.closest('.field');
+  if(compact) origin.closest('.field').append(box);
+  else row.after(box);
+  const button=box.querySelector('button'), hint=box.querySelector('small');
+  if(compact){
+    row.after(hint);
+    hint.className='rq-pin-info';
+    hint.setAttribute('role','status');
+  }
+  function pinState(icon,text,active=false){
+    button.textContent=compact?icon:i18nText(text);
+    button.setAttribute('aria-label',i18nText(text));
+    button.setAttribute('aria-pressed',String(active));
+    if(compact) button.title=i18nText(text);
+  }
+  let revision=0;
+  function reset(){
+    ++revision;
+    attachedPoints.delete(phone);
+    pinState('📍','📍 Прикрепить моё местоположение');
+    hint.textContent=compact?'':i18nText(label);
+  }
+  reset();
+  if(origin) origin.addEventListener('input',reset);
+  button.onclick=async()=>{
+    if(attachedPoints.has(phone)){reset();return}
+    const version=revision;
+    button.disabled=true;
+    pinState('…','Определяем местоположение…');
+    try{
+      const point=await locateOnce();
+      if(!phone.isConnected || revision!==version) return;
+      const city=nearestPlace(point);
+      if(origin && city && !origin.value.trim()){
+        origin.value=city;origin.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      if(origin && city && !trIs(city,origin.value) && !trIs(origin.value,city)){
+        reset();hint.textContent=i18nText('Вы сейчас в другом городе')+' · '+city;return;
+      }
+      attachedPoints.set(phone,point);
+      pinState('✓','✓ Точка прикреплена · Убрать',true);
+      hint.textContent=(city?city+' · ':'')+i18nText(label);
+    } catch {reset();hint.textContent=i18nText('Нет доступа к геопозиции. Можно продолжить без неё.')}
+    finally {button.disabled=false}
+  };
+}
+const pickupValue=prefix=>attachedPoints.get($('#'+prefix+'-phone'));
+function bindCityLocation() {
+  const btn=$('#sh-geo');
+  btn.onclick=async()=>{
+    const cb=sheetCb;
+    btn.disabled=true;
+    try{
+      const city=nearestPlace(await locateOnce());
+      if(cb!==sheetCb || !$('#sheet').classList.contains('on')) return;
+      if(!city) return toast(i18nText('Город не найден. Введите его вручную.'));
+      closeSheet();cb(city);
+    } catch {toast(i18nText('Нет доступа к геопозиции. Можно продолжить без неё.'))}
+    finally {btn.disabled=false}
+  };
+}
+
 function pickPlace(title, allowAny, cb) {
-  sheetCb = cb; sheetAny = allowAny;
+  sheetCb = cb; sheetAny = allowAny; bindCityLocation();
   $('#sh-title').textContent = title; $('#sh-q').value = '';
   renderSheet(); $('#sheet').classList.add('on');
   if (tg) tg.BackButton.show();
-  setTimeout(() => $('#sh-q').focus(), 250);
+  $('#sh-q').focus({preventScroll:true});
 }
 function closeSheet() { $('#sheet').classList.remove('on'); if (tg && !S.overlays.length) tg.BackButton.hide() }
 function renderSheet() {
@@ -1139,20 +1476,21 @@ function renderSheet() {
   let list;
   if (!q) list = S.places.popular;
   else {
-    const src = [...new Set([...S.places.all, ...(typeof TR_CITIES !== 'undefined' ? TR_CITIES : [])])];
+    const src = [...new Set([...S.places.popular, ...S.places.all, ...trCities(), ...Object.values(TR_DIRS).flatMap(d=>d.c)])];
     const all = src.map(p => [p, norm(p), norm(S.places.ro[p] || ''), placeSk(p), placeSk(S.places.ro[p] || '')]);
     const k = placeSk(q), hit = new Set(), out = [];
     const add = f => all.forEach(x => { if (!hit.has(x[0]) && f(x)) { hit.add(x[0]); out.push(x[0]) } });
+    add(x => x[1]===q || x[2]===q || x[1]===TR_AL[q]);
     add(x => x[1].startsWith(q) || x[2].startsWith(q));
     add(x => k && (x[3].startsWith(k) || x[4].startsWith(k)));
-    add(x => x[1].includes(q) || x[2].includes(q) || (k.length > 2 && (x[3].includes(k) || x[4].includes(k))));
+    if(q.length>1) add(x => x[1].includes(q) || x[2].includes(q) || (k.length > 2 && (x[3].includes(k) || x[4].includes(k))));
     if (k.length >= 4) add(x => [x[3], x[4]].some(v => v && lev(v.slice(0, k.length), k) <= (k.length >= 7 ? 2 : 1)));
     list = out.slice(0, 40);
   }
   const rows = [];
   if (sheetAny && !q) rows.push(`<button class="it" data-place=""><div class="ic">🌍</div><div class="t"><b>Любой город</b><span>все направления</span></div></button>`);
   for (const p of list) rows.push(`<button class="it" data-place="${esc(p)}"><div class="ic">${(S.places.regions || []).includes(p) ? '🗺️' : '📍'}</div><div class="t"><b>${esc(p)}</b>${S.places.ro[p] ? `<span>${esc(S.places.ro[p])}</span>` : ''}</div></button>`);
-  if (q && !list.length) rows.push(`<button class="it" data-place="${esc($('#sh-q').value.trim())}"><div class="ic">✏️</div><div class="t"><b>${esc($('#sh-q').value.trim())}</b><span>как написано</span></div></button>`);
+  if (q && !list.some(p=>norm(p)===q)) rows.push(`<button class="it" data-place="${esc($('#sh-q').value.trim())}"><div class="ic">✏️</div><div class="t"><b>${esc($('#sh-q').value.trim())}</b><span>как написано</span></div></button>`);
   $('#sh-list').innerHTML = rows.join('');
 }
 $('#sh-q').oninput = renderSheet;
@@ -1163,7 +1501,7 @@ $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet() };
 function openCompose(kind) {
   const p = P();
   S.c.kind = kind; S.c.from = S.from; S.c.to = S.to;
-  $('#c-phone').value = p.phone || store.get('phone', '');
+  $('#c-phone').value = p.phone || store.get('phone', ''); dialField('c-phone');
   $('#c-pickup').value = kind === 'driver' ? (p.pickup || '') : '';
   $('#c-parcels .sw').classList.toggle('on', kind === 'driver' && !!p.parcels);
   $$('#c-contacts [data-c]').forEach(b => b.classList.toggle('on', p[b.dataset.c] ?? (b.dataset.c !== 'telegram')));
@@ -1174,7 +1512,7 @@ function composeData() {
     pickup: $('#c-pickup').value.trim(), dropoff: $('#c-dropoff').value.trim(), time: $('#c-time').value, time2: $('#c-time2').value,
     ret: S.c.kind === 'driver' && $('#c-ret .sw').classList.contains('on'), rt: $('#c-rt').value, rt2: $('#c-rt2').value,
     parcels: S.c.kind === 'driver' && $('#c-parcels .sw').classList.contains('on'), 
-    car: S.c.kind === 'driver' ? (P().car || '') : '', phone: $('#c-phone').value.trim(),
+    car: S.c.kind === 'driver' ? (P().car || '') : '', phone: phoneValue('c-phone'),
     contacts: [...$$('#c-contacts [data-c]')].filter(b => b.classList.contains('on')).map(b => b.dataset.c),
     comment: $('#c-comment').value.trim() };
 }
@@ -1239,7 +1577,7 @@ $('#c-minus').onclick = () => { S.c.count = Math.max(1, S.c.count - 1); renderCo
 $('#c-plus').onclick = () => { S.c.count = Math.min(8, S.c.count + 1); renderCompose() };
 $('#c-publish').onclick = async () => {
   if (!S.c.from || !S.c.to) return toast('Укажите откуда и куда');
-  const phone = $('#c-phone').value.trim();
+  const phone = phoneValue('c-phone');
   if (!phone) { $('#c-phone').focus(); return toast('Укажите телефон — так с вами свяжутся') }
   // Без времени заявка непонятна и долго не держится — переспрашиваем один раз
   if (!$('#c-time').value && !S.c.noTimeOk) {
@@ -1278,8 +1616,9 @@ function openShare(it, sent, published = true) {
   $('#o-share').innerHTML = `
     ${published ? `<div class="hero"><b>✅ Опубликовано</b><span>${sent != null ? `Уже отправлено ${who}: ${sent}. ` : ''}Заявка в ленте Попутчиков. Отправьте её и в группы — так увидит больше людей.</span></div>`
                 : `<div class="hero"><b>📤 Отправить в группы</b><span>Готовый текст заявки — скопируйте или отправьте сразу в несколько групп.</span></div>`}
+    ${!published ? '<button class="btn sm" id="sh-return">‹ Назад</button>' : ''}
     <div class="lbl"><span>Текст заявки</span></div>
-    <div class="preview">${esc(text)}</div>
+    <div class="preview" data-notr>${esc(text)}</div>
     <div class="stack">
       <button class="btn big" id="sh-copy">📋 Скопировать текст</button>
       ${published && typeof it.id === 'number' ? '<button class="btn big" id="sh-auto">🔁 Размещать эту заявку автоматически</button>' : ''}
@@ -1293,6 +1632,7 @@ function openShare(it, sent, published = true) {
     const u = b.dataset.sgo; setTimeout(() => openUrl(u), 400);
   });
   const sa = $('#sh-auto'); if (sa) sa.onclick = () => { haptic(); openAuto(it) };
+  if($('#sh-return')) $('#sh-return').onclick=back;
   openOver('o-share');
 }
 function groupRows(g, send = false) {
@@ -1481,7 +1821,7 @@ let pfDraft = null;
 function renderProfileForm() {
   const p = pfDraft || P();
   $('#pf-name').value = p.name || (S.me && S.me.name) || '';
-  $('#pf-phone').value = p.phone || store.get('phone', '');
+  $('#pf-phone').value = p.phone || store.get('phone', ''); dialField('pf-phone');
   $$('#pf-contacts [data-c]').forEach(b => b.classList.toggle('on', p[b.dataset.c] ?? (b.dataset.c !== 'telegram')));
   $('#pf-car').value = p.car || ''; $('#pf-pickup').value = p.pickup || '';
   $('#pf-parcels .sw').classList.toggle('on', !!p.parcels);
@@ -1489,7 +1829,7 @@ function renderProfileForm() {
   updatePfPreview();
 }
 function readProfileForm() {
-  const p = { name: $('#pf-name').value.trim(), phone: $('#pf-phone').value.trim(), car: $('#pf-car').value.trim(),
+  const p = { name: $('#pf-name').value.trim(), phone: phoneValue('pf-phone'), car: $('#pf-car').value.trim(),
               pickup: $('#pf-pickup').value.trim(), parcels: $('#pf-parcels .sw').classList.contains('on') };
   $$('#pf-contacts [data-c]').forEach(b => p[b.dataset.c] = b.classList.contains('on'));
   return p;
@@ -1775,12 +2115,16 @@ const CAR_SHAPE = {
   sedan: { body: 'M8 50Q8 40 18 38L36 36 48 24Q52 21 58 21H80Q86 21 90 26L98 35 110 38Q116 40 116 48V52H8Z', win: 'M50 26Q53 23 58 23H67V35H40ZM70 23H80Q85 23 88 27L95 35H70Z', w: [30, 94] },
   van: { body: 'M6 52V28Q6 16 20 16H92Q100 16 104 24L114 38Q116 41 116 46V52Z', win: 'M14 20H40V33H11V25Q11 20 14 20ZM44 20H70V33H44ZM74 20H90Q96 20 99 26L104 33H74Z', w: [28, 96] },
   suv: { body: 'M8 50V33Q8 27 16 26L28 25 36 12Q38 9 43 9H90Q96 9 99 14L104 25 110 27Q116 29 116 37V50Z', win: 'M41 12H64V25H31ZM67 12H89Q93 12 95 16L100 25H67Z', w: [30, 94] },
+  wagon: {body:'M7 52V31Q7 20 17 19H70Q78 19 82 24L96 36 110 38Q117 40 117 52Z',win:'M12 33V25Q12 22 18 22H35V33ZM38 22H60V33H38ZM63 22H71Q76 22 80 27L88 33H63Z',w:[28,94]},
   hatch: { body: 'M10 52V40Q10 34 18 33L34 31 46 20Q49 17 54 17H84Q92 17 96 25L106 40Q108 44 108 52Z', win: 'M49 21Q51 19 55 19H66V31H37ZM69 19H83Q89 19 92 25L97 31H69Z', w: [30, 88] } };
 let carN = 0;
 function carArt(car, big) {
+  const vehicle = typeof readVehicle === 'function' && readVehicle(car);
+  const image = vehicle && fleetImage(vehicle,big);
+  if (image) return image;
   const t = String(car || '').toLowerCase();
-  const col = (CAR_COL.find(([r]) => r.test(t)) || [0, '#C5CBD5'])[1];
-  const sh = CAR_SHAPE[(CAR_TYPE.find(([r]) => r.test(t)) || [0, 'sedan'])[1]];
+  const col = (vehicle && carPaint[vehicle.paint]) || (CAR_COL.find(([r]) => r.test(t)) || [0, '#C5CBD5'])[1];
+  const sh = CAR_SHAPE[(vehicle && carBodies[vehicle.body]) || (CAR_TYPE.find(([r]) => r.test(t)) || [0, 'sedan'])[1]];
   const id = 'cg' + (++carN);
   const wheel = x => `<circle cx="${x}" cy="52" r="9.5" fill="#15181d"/><circle cx="${x}" cy="52" r="5" fill="url(#${id}r)"/><circle cx="${x}" cy="52" r="1.6" fill="#2b2f36"/>`;
   return `<svg class="car-art${big ? ' big' : ''}" viewBox="2 6 120 60" aria-hidden="true"><defs>
@@ -1823,7 +2167,7 @@ const TR_TAGS_D = ['Вовремя', 'Чистая машина', 'Вежлив�
 const TR_ST = { pending: ['ждёт ответа водителя', 'pend'], accepted: ['подтверждена', 'ok'], declined: ['отказ', 'no'], cancelled: ['отменена', 'no'] };
 const AM_IC = { wifi: '📶', ac: '❄️', bag: '🧳', parcel: '📦', usb: '🔌', nosmoke: '🚭', smoke: '🚬', pets: '🐾', child: '👶', instant: '⚡', women: '👩' };
 const trStars = r => r.rating ? `★ ${r.rating}` : '★ новый';
-const trPhoto = (uid, i) => `/app/tr/photo/${uid}/${i}`;
+const trPhoto = (uid, i, d) => `/app/tr/photo/${uid}/${i}?rev=${d.photo_versions?.[i] || ""}`;
 const amChips = (list, all) => list.map(a => `<span class="tr-am">${AM_IC[a] || '•'} ${esc((all || {})[a] || a)}</span>`).join('');
 
 // поиск «откуда → куда»: те же написания городов, что на сервере (Одеса = Одесса, Chișinău = Кишинёв)
@@ -1836,11 +2180,66 @@ function trServes(t, f, to) {
   let j = -1; if (to) { for (let k = pts.length - 1; k >= 0; k--) if (trIs(to, pts[k])) { j = k; break } } else j = pts.length;
   return i >= 0 && j >= 0 && i < j;
 }
-function trDayOk(t) {
-  const q = TR.q.day; if (!q) return true;
-  const want = q === 'today' ? new Date() : q === 'tomorrow' ? new Date(Date.now() + 864e5) : new Date(q + 'T12:00');
-  return new Date(t.at * 1000).toDateString() === want.toDateString();
+const trZoneDay = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Chisinau',year:'numeric',month:'2-digit',day:'2-digit'});
+const trZoneClock = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Chisinau',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function searchDay(day) {
+  if (!day || day==='today') return trZoneDay.format(new Date());
+  if (day!=='tomorrow') return day;
+  const date=new Date(searchDay('today')+'T12:00:00Z');
+  date.setUTCDate(date.getUTCDate()+1);
+  return date.toISOString().slice(0,10);
 }
+function trDayOk(t,q=TR.q) {
+  if (!q.day) return true;
+  const stamp=t.at ? new Date(t.at*1000) : null;
+  if ((t.day || (stamp && trZoneDay.format(stamp)))!==searchDay(q.day)) return false;
+  const clock=t.day ? t.time : (t.has_time && stamp ? trZoneClock.format(stamp) : '');
+  return !q.time || !clock || clock>=q.time;
+}
+function chooseClock(value,search,done) {
+  const dialog=document.createElement('dialog');
+  dialog.className='tr-clock';
+  dialog.innerHTML=`<form method="dialog"><b>${search?'Выезд не раньше':'Время выезда'}</b>
+    <input type="time" aria-label="Время выезда" value="${esc(value||'')}">
+    <button class="btn y" value="ok">Готово</button>
+    <button class="btn" value="skip">Пропустить</button></form>`;
+  document.body.append(dialog);
+  i18nNode(dialog);
+  dialog.onclose=()=>{
+    const result=dialog.returnValue;
+    const clock=dialog.querySelector('input').value;
+    dialog.remove();
+    done(result==='ok'?clock:result==='skip'?'':value||'');
+  };
+  dialog.showModal();
+}
+function tripDateFields(id,date,clock) {
+  return `<div class="trip-date-fields"><label class="field"><span>Дата</span>
+    <input type="date" id="${id}-date" min="${searchDay('today')}" value="${esc(date)}"></label>
+    <div class="field"><span>Время выезда</span><input type="hidden" id="${id}-time" value="${esc(clock||'')}">
+    <button type="button" id="${id}-clock">${clock || 'Необязательно'}</button></div></div>`;
+}
+function bindTripDate(id) {
+  const date=$('#'+id+'-date'), time=$('#'+id+'-time'), btn=$('#'+id+'-clock');
+  const select=()=>chooseClock(time.value,false,v=>{
+    time.value=v; time.dispatchEvent(new Event('input',{bubbles:true})); btn.textContent=v || i18nText('Необязательно');
+  });
+  btn.onclick=select;
+  date.onchange=()=>{if(date.value) select()};
+}
+function chooseSearchDay(q,day) {
+  q.day=day; q.time='';
+  trRender();
+  if(day) chooseClock('',true,clock=>{q.time=clock;trRender()});
+}
+function searchDates(q) {
+  return `<div class="tr-days">${[['today', 'Сегодня'], ['tomorrow', 'Завтра']].map(([k, l]) => `<button class="chip tog ${q.day === k ? 'on' : ''}" data-trday="${k}">${l}</button>`).join('')}<label class="chip tog tr-cal ${/^\d{4}/.test(q.day) ? 'on' : ''}" aria-label="Выбрать дату"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>${/^\d{4}/.test(q.day) ? `<span>${q.day.slice(8)}.${q.day.slice(5, 7)}</span>` : ''}<input type="date" id="trs-date" value="${/^\d{4}/.test(q.day) ? q.day : ''}"></label></div>${clockFilter(q)}`;
+}
+function clockFilter(q) {
+  return q.day ? `<button type="button" class="btn sm" data-filter-clock>
+    <span>Выезд не раньше</span> ${q.time || ' · <span>Любое время</span>'}</button>` : '';
+}
+
 const trTrust = d => { const a = []; if (d.verified) a.push('<span>✓ проверен</span>'); if (d.phone_ok) a.push('<span class="b">📞 телефон подтверждён</span>'); if (d.regular) a.push('<span class="y">🔁 ездит постоянно</span>'); return a.length ? `<div class="tr-trust">${a.join('')}</div>` : '' };
 // связаться: «Позвонить» + значки Telegram (в приоритете), Viber, WhatsApp — без подписей
 const trReach = (ph, u) => ph || u ? `<div class="tr-reach">${ph ? `<button class="btn sm" data-act="call" data-ph="${esc(ph)}">📞 Позвонить</button>` : ''}<button class="btn sm tr-ic" aria-label="Telegram" ${u ? `data-act="tg" data-u="${esc(u)}"` : `data-act="tgph" data-ph="${esc(ph)}"`}>${IC_TG}</button>${ph ? `<button class="btn sm tr-ic" aria-label="Viber" data-act="viber" data-ph="${esc(ph)}">${IC_VB}</button><button class="btn sm tr-ic" aria-label="WhatsApp" data-act="wa" data-ph="${esc(ph)}">${IC_WA}</button>` : ''}</div>` : '';
@@ -1848,18 +2247,96 @@ const trDate = d => { const pad = n => String(n).padStart(2, '0'); return `${d.g
 
 // тип машины: попутчик (легковая) собирается быстрее — 2–3 человека и едет; бус ждёт, пока наберёт людей
 const TR_VT = { car: ['🚗 Попутчик', 'Быстрее всего: 2–3 человека — и едет'], bus: ['🚐 Бус', 'Едет по расписанию, ждёт, пока наберёт людей'] };
-const trVt = t => (t.driver && t.driver.vtype) === 'bus' ? 'bus' : 'car';
+const trVt = t => ['bus','minibus'].includes(t.driver?.vtype) ? 'bus' : 'car';
 function trCard(t) {
   return `<button class="tr-card" data-trtrip="${t.id}">
     <div class="tr-row"><b class="tr-route"><x-t>${esc(t.from)}</x-t> → <x-t>${esc(t.to)}</x-t></b><b class="tr-price tr-blur" aria-label="Цена — в поездке">${t.price > 999 ? '1000' : '000'} лей</b></div>
-    <div class="tr-via">${TR_VT[trVt(t)][0]}${(t.stops || []).length ? ` · через ${t.stops.map(esc).join(', ')}` : ''}</div>
+    <div class="tr-via">${requestTransport[t.driver.vtype] || TR_VT[trVt(t)][0]}${(t.stops || []).length ? ` · через ${t.stops.map(esc).join(', ')}` : ''}</div>
     <div class="tr-row tr-sub"><span><x-t>${esc(t.when)}</x-t>${t.pickup ? ' · ' + esc(t.pickup) : ''}</span><span>за место · свободно ${t.free} из ${t.seats}</span></div>
-    <div class="tr-drv">${t.driver.photos ? `<img src="${trPhoto(t.driver.id, 0)}" alt="">` : carArt(t.driver.car)}
+    <div class="tr-drv">${t.driver.photos && !(typeof readVehicle === "function" && fleetImage(readVehicle(t.driver.car),false)) ? `<img src="${trPhoto(t.driver.id, 0, t.driver)}" alt="">` : carArt(t.driver.car)}
       <div class="t"><b><x-t>${esc(t.driver.name || 'Водитель')}</x-t></b><span><x-t>${esc(t.driver.car || '')}</x-t></span></div>
       <div class="tr-rate"><b>${trStars(t.driver)}</b><span>${t.driver.trips || 0} поездок</span></div></div>
     ${trTrust(t.driver)}<div class="tr-ams">${amChips(t.driver.amenities, TR.st.amenities)}</div></button>`;
 }
 // объявления из групп: частные водители — «🚗 Попутчик», перевозчики — только в «🚐 Бус / перевозчики»
+// A driver's temporary search never changes passenger filters or notification routes.
+const trRequestQuery = {from:'', to:'', day:'', time:''};
+const requestPaths = [
+  ['Кишинёв','Каушаны','Штефан-Водэ','Паланка','Одесса'],
+  ['Кишинёв','Бендеры','Тирасполь'],
+  ['Кишинёв','Комрат','Конгаз','Вулканешты','Джурджулешты','Рени','Измаил'],
+  ['Кишинёв','Оргеев','Бельцы']
+].map(path => path.map(trKey));
+function requestRank(r,q,paths=requestPaths) {
+  const a=trKey(q.from), b=trKey(q.to), x=trKey(r.from), y=trKey(r.to);
+  if ((!a || a===x) && (!b || b===y)) return 0;
+  if (!a || !b || a===b || !x || !y || x===y) return -1;
+  // Both passenger stops must be inside the selected segment, in travel order.
+  for (const path of paths) {
+    const [start,end,pick,drop]=[a,b,x,y].map(c=>path.indexOf(c));
+    if (Math.min(start,end,pick,drop)<0) continue;
+    if (start<end ? start<=pick && pick<drop && drop<=end : start>=pick && pick>drop && drop>=end) return 1;
+  }
+  return -1;
+}
+function trRequestCard(r) {
+  return `<div class="tr-box ${r.match ? 'tr-hl' : ''}"><div class="tr-row request-heading"><b><x-t>${esc(r.from)}</x-t> → <x-t>${esc(r.to)}</x-t></b><span class="tr-sub"><x-t>${esc(r.when)}</x-t></span></div>
+        <div class="tr-sub"><x-t>${esc(r.name || 'Пассажир')}</x-t> · ${requestType(r)} · мест: ${r.seats}${r.note ? ' · «' + esc(r.note) + '»' : ''}${r.match ? ' · <i class="tr-wait">по вашему маршруту</i>' : ''}</div>
+        ${r.offer ? `<div class="tr-sub">Вы предложили ${requestPrice(r,r.offer.price)} · ${r.offer.status === 'accepted' ? '<i class="tr-ok">принято — телефон в боте</i>' : r.offer.status === 'declined' ? 'отказ' : 'ждёт ответа'}</div>` : `<button class="btn y sm" data-troffer="${r.id}" style="align-self:flex-start">💬 Предложить цену</button>`}</div>`;
+}
+function trRequestSearch(st) {
+  const q=trRequestQuery, active=q.from || q.to || q.day;
+  const trips=(st.my_trips || []).filter(t=>!q.day || (t.at && trZoneDay.format(new Date(t.at*1000))===searchDay(q.day)));
+  const paths=[...trips.map(t=>[t.from,...(t.stops || []),t.to].map(trKey)),...requestPaths];
+  const routes=[...new Map([...trips.map(t=>[t.from,t.to]),...trMyRoutes(), ...trPop()].map(pair=>[pair.map(trKey).join('|'),pair])).values()].slice(0,10);
+  const local=(st.requests || []).filter(r=>(!r.mine || !st.public) && trDayOk(r,q)).sort((a,b)=>Number(b.match)-Number(a.match));
+  const groups=(st.groups || []).filter(p=>p.kind==='passenger' && !p.carrier && trDayOk(p,q))
+    .sort((a,b)=>(a.at || 9e12)-(b.at || 9e12));
+  function block(rank,title) {
+    const requests=local.filter(r=>requestRank(r,q,paths)===rank), posts=groups.filter(r=>requestRank(r,q,paths)===rank);
+    if (!requests.length && !posts.length) return '';
+    return `<div class="lbl"><span>${title}</span><b>${requests.length+posts.length}</b></div>
+      ${requests.map(trRequestCard).join('')}
+      ${posts.length ? '<div class="tr-sub">📣 Ищут машину в группах</div>'+posts.map(trGroupCard).join('') : ''}`;
+  }
+  const exact=block(0,active?'По вашему запросу':'🙋 Пассажиры ищут машину');
+  const along=q.from && q.to ? block(1,'По пути · часть маршрута') : '';
+  return `<div class="tr-search" id="rq-search">
+    <div class="tr-row"><b>Поиск пассажиров</b>
+      ${active?'<button class="btn sm" data-rq="clear">Сбросить</button>':''}</div>
+    <div class="tr-sf"><div class="col">
+      <input readonly data-rq="from" aria-label="Откуда" placeholder="🔵 Откуда" value="${esc(q.from)}">
+      <input readonly data-rq="to" aria-label="Куда" placeholder="🟡 Куда" value="${esc(q.to)}">
+    </div><button class="tr-swap" data-rq="swap" aria-label="Поменять местами">⇅</button></div>
+    ${searchDates(q)}
+    ${!active ? `<div class="tr-kinds tr-pop">${routes.map(([a,b])=>`<button class="chip" data-rq="route" data-from="${esc(a)}" data-to="${esc(b)}">${esc(a)} → ${esc(b)}</button>`).join('')}</div>` : ''}
+    </div>${exact || `<div class="empty"><b>${active?'Точных совпадений пока нет':'Пока нет заявок'}</b></div>`}
+    ${along}
+    ${active?'<button class="btn big" style="width:100%" id="rq-all">Все заявки</button>':''}`;
+}
+function bindRequestSearch() {
+  const q=trRequestQuery;
+  const apply=(from,to)=>{Object.assign(q,{from,to}); trRender(); $('#o-tr').scrollTop=0};
+  $('#trs-date').onchange=e=>chooseSearchDay(q,e.target.value);
+  const clear=()=>{q.day=q.time='';apply('','')};
+  $('#rq-search').onclick=e=>{
+    const btn=e.target.closest('[data-rq]'); if(!btn) return;
+    const action=btn.dataset.rq;
+    haptic();
+    if(action==='clear') return clear();
+    if(action==='swap') return apply(q.to,q.from);
+    if(action==='from' || action==='to') {
+      pickPlace(i18nText(action==='from'?'Откуда':'Куда'),true,v=>{
+        const city=v || '';
+        if(city && trKey(city)===trKey(action==='from'?q.to:q.from)) return apply(q.to,q.from);
+        apply(action==='from'?city:q.from, action==='to'?city:q.to);
+      });
+      return;
+    }
+    apply(btn.dataset.from,btn.dataset.to);
+  };
+  if($('#rq-all')) $('#rq-all').onclick=clear;
+}
 function trGroups(kind) {
   const q = TR.q;
   return (TR.st.groups || []).filter(p => p.kind === kind && trServes(p, q.from, q.to) && (!q.day || (p.at && trDayOk(p)))
@@ -1872,6 +2349,8 @@ function trGroupCard(p) {
     <div class="tr-row tr-sub"><span><x-t>${esc(p.when || 'время не указано')}</x-t></span><span>${n}</span></div>
     <div class="tr-gtext"><x-t>${esc(p.text)}</x-t></div>
     <div class="tr-sub" style="font-size:12px"><x-t>${esc(p.name || '')}</x-t>${p.chat ? ' · <x-t>' + esc(p.chat) + '</x-t>' : ''}</div>
+    ${p.phone_old ? '<div class="badge">📞 номер из прошлой заявки этого автора</div>' : ''}
+    ${p.phone ? `<button class="tr-number" data-act="copy" data-ph="${esc(p.phone)}"><x-t>${esc(p.phone.replace(/^(\+373|\+380)(\d{2,3})(\d{3})(\d{3})$/, '$1 $2 $3 $4'))}</x-t><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>` : ''}
     ${trReach(p.phone, p.tg)}${p.link ? `<button class="btn sm" data-act="url" data-url="${esc(p.link)}" style="align-self:flex-start">💬 Открыть в группе</button>` : ''}</div>`;
 }
 function trFeedList() {
@@ -1880,7 +2359,7 @@ function trFeedList() {
   const grh = gr.length ? `<div class="lbl"><span>${q.kind === 'bus' ? '🚐 Перевозчики из групп' : '📣 Из групп Telegram и Viber'}</span></div>${gr.map(trGroupCard).join('')}` : '';
   if (list.length || gr.length) return list.map(trCard).join('') + grh;
   return list.length ? list.map(trCard).join('')
-    : `<div class="empty"><b>${q.from || q.to || q.day ? 'По этому маршруту машин пока нет' : 'Пока нет поездок'}</b>Оставьте запрос «Ищу машину» — водители, которые едут так, предложат место и цену.</div>`;
+    : `<div class="empty"><b>${q.from || q.to || q.day ? 'По этому маршруту машин пока нет' : 'Пока нет поездок'}</b></div>`;
 }
 function trLogSearch() {
   clearTimeout(TR.logT); const q = TR.q; if (!q.from && !q.to) return;
@@ -1893,7 +2372,7 @@ function trBindSearch() {
   const upd = () => { const re = !TR.q.from !== !f.value || !TR.q.to !== !t.value; TR.q.from = f.value; TR.q.to = t.value; store.set('tr_q', { from: f.value, to: t.value });
     if (re) return trRender(); $('#tr-list').innerHTML = trFeedList(); trLogSearch() };
   f.oninput = upd; t.oninput = upd;
-  d.onchange = () => { TR.q.day = d.value; trRender() };
+  d.onchange = () => chooseSearchDay(TR.q,d.value);
 }
 function trPhoneOk() {
   if (!tg || !tg.requestContact) return toast('Обновите Telegram, чтобы подтвердить номер');
@@ -1907,40 +2386,66 @@ function trNowForm() {
   haptic('heavy');
   const q = TR.q || {}, prof = S.me.profile || {}, hot = TR.st.hotline, stg = TR.st.support_tg;
   TR.nowWhen = TR.nowWhen || 'сейчас';
-  $('#o-tr').innerHTML = trShell(`<button class="tr-back" id="tr-back">‹ Назад</button><div class="tr-box tr-hl"><b style="font-size:19px;display:flex;gap:8px;align-items:center"><span class="tr-now" style="all:unset"><i style="display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a0,#ffc400 45%,#ff7a00)">${IC_BOLT.replace('<svg', '<svg style="width:20px;height:20px"')}</i></span>Уехать сейчас</b>
+  $('#o-tr').innerHTML = trShell(`<button class="tr-back" id="tr-back">‹ Назад</button><div class="tr-box mi-urgent"><b style="font-size:19px;display:flex;gap:8px;align-items:center"><span class="tr-now" style="all:unset"><i style="display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a0,#ffc400 45%,#ff7a00)">${IC_BOLT.replace('<svg', '<svg style="width:20px;height:20px"')}</i></span>Уехать сейчас</b>
     <span class="tr-sub">Нет времени ждать? Напишите нам — найдём машину за вас.</span>
-    ${hot || stg ? `<div class="tr-reach tr-big">${stg ? `<button class="btn sm tr-ic" aria-label="Telegram" data-act="tg" data-u="${esc(stg)}" id="trn-tg">${IC_TG}</button>` : hot ? `<button class="btn sm tr-ic" aria-label="Telegram" data-act="tgph" data-ph="${esc(hot)}">${IC_TG}</button>` : ''}${hot ? `<button class="btn sm tr-ic" aria-label="Viber" data-act="viber" data-ph="${esc(hot)}">${IC_VB}</button><button class="btn sm tr-ic" aria-label="WhatsApp" data-act="wa" data-ph="${esc(hot)}" id="trn-wa">${IC_WA}</button>` : ''}</div>
+    ${hot || stg ? `<div class="tr-reach tr-big">${stg ? `<button class="btn sm tr-ic" aria-label="Telegram" data-act="tg" data-u="${esc(stg)}" id="trn-tg">${IC_TG}<span>${hot ? 'Telegram' : 'Написать в Telegram'}</span></button>` : hot ? `<button class="btn sm tr-ic" aria-label="Telegram" data-act="tgph" data-ph="${esc(hot)}">${IC_TG}<span>${hot ? 'Telegram' : 'Написать в Telegram'}</span></button>` : ''}${hot ? `<button class="btn sm tr-ic" aria-label="Viber" data-act="viber" data-ph="${esc(hot)}">${IC_VB}Viber</button><button class="btn sm tr-ic" aria-label="WhatsApp" data-act="wa" data-ph="${esc(hot)}" id="trn-wa">${IC_WA}WhatsApp</button>` : ''}</div>
     <div class="tr-or"><span>или оставьте заявку — перезвоним</span></div>` : ''}
     <datalist id="tr-cities">${trCities().map(c => `<option value="${c}">`).join('')}</datalist>
-    <div class="qh"><div class="field"><label>Откуда</label><input id="trn-from" list="tr-cities" placeholder="Тирасполь" value="${esc(q.from || '')}"></div><div class="field"><label>Куда</label><input id="trn-to" list="tr-cities" placeholder="Одесса" value="${esc(q.to || '')}"></div></div>
+    <div class="qh"><div class="field"><label for="trn-from">Откуда</label><input id="trn-from" list="tr-cities" placeholder="Тирасполь" value="${esc(q.from || '')}"></div><div class="field"><label for="trn-to">Куда</label><input id="trn-to" list="tr-cities" placeholder="Одесса" value="${esc(q.to || '')}"></div></div>
     <div class="tr-when">${['сейчас', 'через 1 час', 'через 2 часа', 'сегодня вечером'].map(w => `<button class="chip tog ${TR.nowWhen === w ? 'on' : ''}" data-trnw="${w}">${w}</button>`).join('')}</div>
-    <div class="qh"><div class="field"><label>Человек</label><input id="trn-seats" type="number" min="1" max="8" value="1"></div><div class="field"><label>Телефон</label><input id="trn-phone" type="tel" value="${esc(prof.phone || store.get('phone', ''))}"></div></div>
-    <div class="field"><label>Комментарий</label><input id="trn-note" placeholder="Багаж, ребёнок, адрес"></div>
+    <div class="qh mi-passengers"><div class="field"><label for="trn-seats">Человек</label><input id="trn-seats" type="number" min="1" max="8" value="1"></div><div class="field"><label for="trn-phone">Телефон</label><input id="trn-phone" type="tel" value="${esc(prof.phone || store.get('phone', ''))}"></div></div>
+    <div class="field"><label for="trn-note">Комментарий</label><textarea rows="2" id="trn-note" placeholder="Багаж, ребёнок, адрес"></textarea></div>
     <button class="btn y big" id="trn-go" style="width:100%">⚡ Перезвоните мне</button></div>`);
   $('#o-tr').scrollTop = 0;
-  const v = id => $('#trn-' + id).value.trim();
+  dialField('trn-phone'); pickupField('trn');
+  const v = id => id==='phone' ? phoneValue('trn-phone') : $('#trn-' + id).value.trim();
   const waText = () => `Здравствуйте! Нужен трансфер ${v('from') || '…'} → ${v('to') || '…'}, ${v('seats') || 1} чел., ${TR.nowWhen}.`;
-  const wa = $('#trn-wa'); if (wa) { const upd = () => wa.dataset.text = waText(); upd(); $('#o-tr').addEventListener('input', upd) }
+  const wa = $('#trn-wa'); if (wa) { const upd = () => wa.dataset.text = waText(); upd(); wa.closest('.mi-urgent').addEventListener('input', upd) }
   $('#trn-go').onclick = async () => {
-    try { await api('tr/urgent', { method: 'POST', body: { from: v('from'), to: v('to'), seats: +v('seats') || 1, phone: v('phone'), when: TR.nowWhen, note: v('note'), name: prof.name || S.me.name || '' } });
+    try { await api('tr/urgent', { method: 'POST', body: { pickup_point: pickupValue('trn'), from: v('from'), to: v('to'), seats: +v('seats') || 1, phone: v('phone'), when: TR.nowWhen, note: v('note'), name: prof.name || S.me.name || '' } });
       store.set('phone', v('phone')); haptic('heavy'); toast('✅ Приняли — перезвоним в течение 5 минут'); TR.view = null; trRender() } catch (e) { toast(e.message) }
   };
 }
+function trAskCard() {
+  return `<button type="button" class="tr-ask" id="tr-ask">
+    <strong>Не нашли машину?</strong>
+    <span>Укажите маршрут и дату. Водители смогут сами прислать вам предложения с ценой в Telegram.</span>
+    <b>Создать объявление</b>
+  </button>`;
+}
+
+const requestTransport = {car:'🚗 Попутка',minibus:'🚐 Микроавтобус',bus:'🚌 Автобус',transfer:'🚕 Трансфер'};
+function requestType(r) {
+  return requestTransport[r.transport] || 'Любой транспорт';
+}
+function requestPrice(r,price) {
+  return r.transport==='transfer' ? `${price} лей за весь трансфер` : `${price} лей за место · всего ${price*r.seats} лей`;
+}
 function trReqForm() {
   const q = TR.q, prof = S.me.profile || {};
-  const date = /^\d{4}/.test(q.day) ? q.day : trDate(new Date(Date.now() + (q.day === 'today' ? 0 : 864e5)));
-  $('#o-tr').innerHTML = trShell(`<button class="tr-back" id="tr-back">‹ Назад</button><div class="tr-box"><b style="font-size:19px">🙋 Ищу машину</b>
-    <span class="tr-sub">Водители, которые едут так, получат запрос в бот и предложат цену. Ваш телефон увидит только тот, чьё предложение вы примете.</span>
+  const date = searchDay(q.day || 'tomorrow');
+  $('#o-tr').innerHTML = trShell(`<button class="tr-back" id="tr-back">‹ Назад</button><div class="tr-box compact-request"><b style="font-size:19px">🙋 Ищу машину</b>
+    <span class="tr-sub">Телефон увидит только выбранный водитель.</span>
     <datalist id="tr-cities">${TR_CITIES.map(c => `<option value="${c}">`).join('')}</datalist>
-    <div class="qh"><div class="field"><label>Откуда</label><input id="trq-from" list="tr-cities" placeholder="Одесса" value="${esc(q.from)}"></div><div class="field"><label>Куда</label><input id="trq-to" list="tr-cities" placeholder="Кишинёв" value="${esc(q.to)}"></div></div>
-    <div class="qh"><div class="field"><label>Дата</label><input id="trq-date" type="date" value="${date}"></div><div class="field"><label>Мест</label><input id="trq-seats" type="number" min="1" max="8" value="1"></div></div>
-    <div class="qh"><div class="field"><label>Имя</label><input id="trq-name" value="${esc(prof.name || S.me.name || '')}"></div><div class="field"><label>Телефон</label><input id="trq-phone" type="tel" value="${esc(prof.phone || store.get('phone', ''))}"></div></div>
-    <div class="field"><label>Комментарий</label><input id="trq-note" placeholder="С ребёнком, 2 чемодана, заберите с вокзала"></div>
-    <button class="btn y big" id="trq-go" style="width:100%">📢 Отправить водителям</button></div>`);
+    <div class="qh rq-route"><div class="field"><label>Откуда</label><input id="trq-from" list="tr-cities" placeholder="Одесса" value="${esc(q.from)}"></div><div class="field"><label>Куда</label><input id="trq-to" list="tr-cities" placeholder="Кишинёв" value="${esc(q.to)}"></div></div>
+    ${tripDateFields('trq',date,q.time)}
+    <div class="qh rq-contact"><div class="field"><label>Мест</label><input id="trq-seats" type="number" min="1" max="8" value="1"></div><div class="field"><label>Телефон</label><input id="trq-phone" type="tel" value="${esc(prof.phone || store.get('phone', ''))}"></div></div>
+    <fieldset class="rq-types"><legend>Как хотите поехать?</legend>
+      ${Object.entries(requestTransport).map(([key,title])=>`<label><input type="radio" name="rq-transport" value="${key}" ${key===(q.kind==='bus'?'minibus':'car')?'checked':''}><span>${title}</span></label>`).join('')}
+    </fieldset>
+    <small class="rq-price-note" aria-live="polite"></small>
+    <div class="field"><label>Комментарий</label><textarea rows="1" id="trq-note"  placeholder="Багаж, ребёнок, адрес"></textarea></div>
+    <button class="btn y big" id="trq-go" style="width:100%">Опубликовать объявление</button></div>`);
   $('#o-tr').scrollTop = 0;
+  dialField('trq-phone'); pickupField('trq');
+  bindTripDate('trq');
+  const chosen = () => $('.rq-types input:checked').value;
+  const hint = () => $('.rq-price-note').textContent=i18nText(chosen()==='transfer'?'Цена за всю поездку':'Цена за одно место');
+  $('.rq-types').onchange=hint;
+  hint();
   $('#trq-go').onclick = async () => {
-    const v = id => $('#trq-' + id).value.trim();
-    try { const r = await api('tr/request', { method: 'POST', body: { from: v('from'), to: v('to'), date: v('date'), seats: +v('seats'), name: v('name'), phone: v('phone'), note: v('note') } });
+    const v = id => id==='phone' ? phoneValue('trq-phone') : $('#trq-' + id).value.trim();
+    try { const r = await api('tr/request', { method: 'POST', body: { transport: chosen(), pickup_point: pickupValue('trq'), from: v('from'), to: v('to'), date: v('date'), time: v('time'), seats: +v('seats'), name: prof.name || S.me.name || '', phone: v('phone'), note: v('note') } });
       store.set('phone', v('phone')); haptic('heavy');
       toast(r.notified ? `✅ Запрос ушёл водителям: ${r.notified}` : '✅ Запрос сохранён — водители увидят его в приложении'); TR.tab = 'mine'; trLoad() } catch (e) { toast(e.message) }
   };
@@ -1948,15 +2453,17 @@ function trReqForm() {
 function trOfferForm(rid) {
   const r = (TR.st.requests || []).find(x => x.id === rid); if (!r) return toast('Пассажир уже нашёл машину');
   $('#o-tr').innerHTML = trShell(`<button class="tr-back" id="tr-back">‹ Назад</button>
-    <div class="tr-box tr-hl"><b style="font-size:19px">🙋 <x-t>${esc(r.from)}</x-t> → <x-t>${esc(r.to)}</x-t></b><div class="tr-sub"><x-t>${esc(r.when)}</x-t> · мест: ${r.seats} · <x-t>${esc(r.name || 'пассажир')}</x-t>${r.note ? ' · «' + esc(r.note) + '»' : ''}</div></div>
+    <div class="tr-box tr-hl"><b style="font-size:19px">🙋 <x-t>${esc(r.from)}</x-t> → <x-t>${esc(r.to)}</x-t></b><div class="tr-sub"><x-t>${esc(r.when)}</x-t> · ${requestType(r)} · мест: ${r.seats} · <x-t>${esc(r.name || 'пассажир')}</x-t>${r.note ? ' · «' + esc(r.note) + '»' : ''}</div></div>
     <div class="tr-box"><b>Ваше предложение</b>
-      <div class="qh"><div class="field"><label>Цена за место, лей</label><input id="tro-price" type="number" inputmode="numeric" placeholder="400"></div><div class="field"><label>Выезд</label><input id="tro-time" type="time" value="08:00"></div></div>
+      <div class="qh"><div class="field"><label>${r.transport==='transfer'?'За весь трансфер, лей':'Цена за место, лей'}</label><input id="tro-price"  type="number" inputmode="numeric" placeholder="400"></div><div class="field"><label>Время выезда · необязательно</label><input id="tro-time" type="time" placeholder="Необязательно"></div></div>
       <div class="field"><label>Комментарий</label><input id="tro-note" placeholder="Заберу с вокзала, едем через Паланку"></div>
+      <div id="tro-total" class="tr-sub" aria-live="polite"></div>
       <button class="btn y big" id="tro-go" style="width:100%">💬 Предложить</button>
       <p class="tr-sub">Пассажир увидит ваш профиль, фото машины и рейтинг. Примет — вы оба получите телефоны.</p></div>`);
   $('#o-tr').scrollTop = 0;
+  $('#tro-price').oninput=()=>{const price=Number($('#tro-price').value); $('#tro-total').textContent=price>0?i18nText(requestPrice(r,price)):''};
   $('#tro-go').onclick = async () => {
-    try { await api('tr/offer', { method: 'POST', body: { request_id: rid, price: +$('#tro-price').value, time: $('#tro-time').value, note: $('#tro-note').value.trim() } });
+    try { await api('tr/offer', { method: 'POST', body: { request_id: rid, price_unit: r.transport==='transfer'?'trip':'seat', price: +$('#tro-price').value, time: $('#tro-time').value, note: $('#tro-note').value.trim() } });
       haptic('heavy'); toast('✅ Предложение у пассажира'); TR.tab = 'reqs'; trLoad() } catch (e) { toast(e.message) }
   };
 }
@@ -1968,7 +2475,7 @@ const TR_DIRS = {
 };
 const trDirs = () => TR.dirs || [];
 const trTheme = () => {
-  const q = TR.q || {}, cs = [q.from, q.to].filter(Boolean);
+  const q = TR.tab==='reqs'?trRequestQuery:TR.q || {}, cs = [q.from, q.to].filter(Boolean);
   for (const d of ['pmr', 'gag', 'ua']) if (cs.some(c => TR_DIRS[d].c.some(x => trIs(x, c)))) return d;
   return trDirs().find(x => TR_DIRS[x]) || 'ua';
 };
@@ -1982,7 +2489,7 @@ const trPop = () => { const first = trDirs().find(x => TR_POP[x]); return [...(f
 const trInDir = (t, d) => [t.from, ...(t.stops || []), t.to].some(c => TR_DIRS[d].c.some(x => trIs(x, c)));
 const trDirOk = () => true;   // направление ничего не скрывает: кто ищет, тот найдёт (маршрут — в поиске)
 const trCities = () => { const ds = trDirs().filter(x => TR_DIRS[x]); const own = ds.flatMap(d => TR_DIRS[d].c); return [...new Set([...own, 'Кишинёв', ...TR_CITIES])] };
-const trDirName = () => { const q = TR.q || {}; return q.from && q.to ? `${q.from} → ${q.to}` : 'Украина · Молдова · ПМР · Гагаузия' };
+const trDirName = () => { const q = TR.tab==='reqs'?trRequestQuery:TR.q || {}; return q.from && q.to ? `${q.from} → ${q.to}` : 'Украина · Молдова · ПМР · Гагаузия' };
 function trDirScreen(again) {
   const drv = TR.role === 'driver', sel = new Set(again ? trDirs() : []);
   const opts = Object.entries(TR_DIRS).map(([k, d]) => [k, d.t, d.s]);
@@ -2064,15 +2571,83 @@ function miAdmin(st, summary, drivers, analytics, waiting, urgent){
 }
 
 
+function trProfileActions() {
+  const inv=TR.st.invite || {};
+  return `<details class="mi-bonus">
+    <summary>${miIcon('gift')}<div><strong>Пригласи друзей и получи бонус</strong><small>Бонусы скоро · Как это работает?</small></div></summary>
+    <div class="tr-box tr-inv">
+      <span class="tr-sub">Отправь другу личную ссылку. Когда он запустит бота по ней, приглашение появится здесь.</span>
+      <span class="tr-sub">Приглашения уже считаются. Бонусы пока не начисляются. Условия объявим отдельно.</span>
+      <div class="tiles">${[[inv.invited,'Приглашено'],[inv.drivers,'Водителей'],[inv.rides,'Поездок']].map(([n,l])=>`<div class="tile"><div class="n">${n||0}</div><div class="l">${l}</div></div>`).join('')}</div>
+      ${inv.link?'<button class="btn y" id="tr-invite">Пригласить в Telegram</button><button class="btn sm" id="tr-invcopy">Скопировать ссылку</button>':'<span>Ссылка пока недоступна</span>'}
+    </div></details>
+    <button class="mi-action mi-write" id="mi-write">${miIcon('feed')}<span><strong>Создать заявку для групп</strong><small>Ищу догон · Попутка · Трансфер</small></span>›</button>`;
+}
+
+// Group drafts stay in the form until the user copies the text or chooses a group.
+function trGroupDraft(){
+  const driver=TR.role==='driver', d=TR.st.driver||{}, profile=S.me.profile||{};
+  const q=driver?trRequestQuery:TR.q;
+  const options={dogon:'Ищу догон',ride:'Ищу попутку',seats:'Ищу пассажиров',transfer:'Ищу трансфер',provide:'Предлагаю трансфер'};
+  const label=(key)=>i18nText(options[key]);
+  const panel=$('#o-tr');
+  panel.innerHTML=trShell(`<button id="tr-back" class="tr-back">‹ Назад</button>
+    <div class="tr-box compact-request mi-draft">
+    <b>Заявка для групп</b>
+    <div class="field"><label for="gd-kind">Объявление</label><select id="gd-kind">${Object.entries(options).map(([k,l])=>`<option value="${k}" ${k===(driver?'dogon':'ride')?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="qh"><div class="field"><label for="gd-from">Откуда</label><input id="gd-from" list="tr-cities" readonly placeholder="Одесса" value="${esc(q.from||'')}"></div>
+      <div class="field"><label for="gd-to">Куда</label><input id="gd-to" list="tr-cities" readonly placeholder="Кишинёв" value="${esc(q.to||'')}"></div></div>
+    ${tripDateFields('gd',searchDay(q.day||'today'),q.time)}
+    <div class="qh"><div class="field"><label for="gd-count">Мест</label><input id="gd-count" type="number" min="1" max="20" value="1"></div>
+      <div class="field"><label for="gd-price" id="gd-unit"></label><input id="gd-price" type="number" min="1" placeholder="Необязательно"></div></div>
+    <div class="field"><label for="gd-car">Машина</label><input id="gd-car" maxlength="80" placeholder="Модель и цвет" value="${esc(d.car||profile.car||'')}"></div>
+    <div class="field"><label for="gd-note">Комментарий</label><textarea rows="1" id="gd-note" maxlength="250" placeholder="Багаж, ребёнок, адрес"></textarea></div>
+    <label class="gd-opt"><input type="checkbox" id="gd-contact">Добавить телефон в текст</label>
+    <div class="field" hidden><label for="gd-phone">Телефон</label><input type="tel" id="gd-phone" value="${esc((driver?d.phone:profile.phone)||'')}"></div>
+    <strong>Текст заявки</strong><div id="gd-preview" data-notr></div>
+    <div class="acts"><button class="btn y" id="gd-copy">Скопировать</button><button class="btn" id="gd-groups">В группы</button></div>
+    <small class="tr-sub">В ленте не публикуется. Вы сами выбираете, куда отправить текст.</small>
+    </div>`);
+  panel.scrollTop=0;
+  const field=k=>$('#gd-'+k), val=k=>field(k).value.trim();
+  const form=panel.querySelector('.mi-draft');
+  dialField('gd-phone');
+  bindTripDate('gd');
+  function preview(){
+    const k=val('kind'), whole=k==='transfer'||k==='provide';
+    const hasCar=['dogon','seats','provide'].includes(k);
+    field('car').parentElement.hidden=!hasCar;
+    field('phone').parentElement.hidden=!field('contact').checked;
+    field('unit').textContent=i18nText(whole?'За весь трансфер, лей':'Цена за место, лей');
+    const lines=[label(k), (val('from')||'…')+' → '+(val('to')||'…')];
+    if(val('date')) lines.push('📅 '+[val('date').split('-').reverse().join('.'),val('time')].filter(Boolean).join(' · '));
+    if(hasCar && val('car')) lines.push('🚘 '+val('car'));
+    if(val('count')) lines.push(i18nText('Мест')+' · '+val('count'));
+    if(val('price')) lines.push('💰 '+val('price')+' '+(whole?miText('лей за весь трансфер','lei pentru tot transferul','леїв за весь трансфер'):miText('лей за место','lei pe loc','леїв за місце')));
+    if(val('note')) lines.push(val('note'));
+    if(field('contact').checked && phoneValue('gd-phone')) lines.push('📞 '+phoneValue('gd-phone'));
+    field('preview').textContent=lines.join('\n');
+    return lines.join('\n');
+  }
+  form.oninput=form.onchange=preview;
+  preview();
+  function send(groups){
+    if(!val('from')||!val('to')||trKey(val('from'))===trKey(val('to'))) return toast(i18nText('Укажите откуда и куда'));
+    for(const id of ['date','count','price']) if((id!=='price'&&!val(id))||!field(id).checkValidity()){
+      field(id).focus();return toast(i18nText('Проверьте данные заявки'));
+    }
+    if(field('contact').checked && phoneValue('gd-phone').length<9) return toast(i18nText('Укажите телефон'));
+    const text=preview();
+    if(!groups) return copy(text,i18nText('Текст скопирован'));
+    openShare({share:text,kind:['ride','transfer'].includes(val('kind'))?'passenger':'driver'},null,false);
+  }
+  field('copy').onclick=()=>send(false);
+  field('groups').onclick=()=>send(true);
+}
+
 function trSettings() {
-  const st = TR.st, inv = st.invite || {}, lang = I18N.lang;
-  return `<details><summary>${miIcon("gift")} Приглашения</summary>
-    <div class="tr-box tr-hl tr-inv"><b style="font-size:18px">Пригласите ${TR.role === 'driver' ? 'водителей и пассажиров' : 'друзей и водителей'}</b>
-      <span class="tr-sub">Считаем всех, кто пришёл по вашей ссылке. Скоро за приглашения — бонусы${TR.role === 'driver' ? ', скидка на комиссию' : ''} и приоритет.</span>
-      <div class="tiles"><div class="tile"><div class="n">${inv.invited || 0}</div><div class="l">пришли по ссылке</div></div><div class="tile"><div class="n">${inv.drivers || 0}</div><div class="l">из них водители</div></div><div class="tile"><div class="n">${inv.rides || 0}</div><div class="l">их поездок</div></div></div>
-      <button class="btn y big" id="tr-invite" style="width:100%">📨 Пригласить</button>
-      <button class="btn sm" id="tr-invcopy" style="align-self:center">Скопировать ссылку</button></div></details>
-    <div class="lbl"><span>Настройки</span></div>
+  const st = TR.st, lang = I18N.lang;
+  return `    <div class="lbl"><span>Настройки</span></div>
     ${TR.role === 'driver' && st.driver ? `<div class="tr-box"><div class="tr-row"><b>🛣 Мои маршруты</b><button class="btn sm y" id="tr-rtadd">＋ Добавить</button></div>
       ${trMyRoutes().map(([a, b], i) => `<div class="tr-row"><span><x-t>${esc(a)}</x-t> ⇄ <x-t>${esc(b)}</x-t></span><button class="btn sm" data-trrtdel="${i}" aria-label="Удалить">✕</button></div>`).join('') || '<div class="tr-sub">Добавьте маршруты — заявки по ним будут наверху, и пришлём их в бот.</div>'}</div>` : ''}
     <div class="tr-box"><div class="tr-row"><b>Язык</b><div class="tr-me" style="flex:0 0 190px">${[['ru', 'RU'], ['uk', 'UA'], ['ro', 'RO']].map(([k, l]) => `<button data-trlang="${k}" class="${lang === k ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
@@ -2106,7 +2681,7 @@ function trShell(inner) {
   if (st.admin) tabs.push(['admin', '🛠', 'Админ']);
   const sub = drv ? 'Я водитель · ищу пассажиров' : 'Я пассажир · ищу машину';
   $('#o-tr').dataset.dir = trTheme(); trNight();
-  return `<div class="tr-hero">${miScene()}<button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>${TR.tab==='prof'?'Профиль':TR.tab==='admin'?miText('Админка','Administrare','Адмінка'):'Трансферы'}</b>${['prof','admin'].includes(TR.tab)?'':`<span>${trDirName()} · ${sub}</span>`}${st.public ? '' : '<em>Тест · видят только админы</em>'}</div>${inner}
+  return `<div class="tr-hero">${miScene()}<button class="tr-lang" data-lang-btn aria-label="Язык">${LANGS[I18N.lang]}</button><b>${TR.tab==='prof'?'Профиль':TR.tab==='admin'?miText('Админка','Administrare','Адмінка'):'Трансферы'}</b>${['prof','admin'].includes(TR.tab)?'':`<span>${esc(trDirName())} · ${sub}</span>`}${st.public ? '' : '<em>Тест · видят только админы</em>'}</div>${inner}
     ${!drv && ['feed', 'mine'].includes(TR.tab) && !inner.includes('id="tr-back"') ? `<button class="tr-bolt" data-trnow aria-label="Уехать сейчас">${IC_BOLT}</button>` : ''}
     <nav class="tr-nav">${tabs.map(([k, ic, l]) => `<button data-trtab="${k}" class="${TR.tab === k ? 'on' : ''}"><i>${miIcon(k)}</i>${l}${badge[k] ? `<span class="n">${badge[k]}</span>` : ''}</button>`).join('')}</nav>`;
 }
@@ -2133,37 +2708,34 @@ function trRender() {
     const subbed = (st.subs || []).some(x => trIs(q.from, x.from) && trIs(q.to, x.to));
     h = `<div class="tr-search"><datalist id="tr-cities">${trCities().map(c => `<option value="${c}">`).join('')}</datalist>
         <div class="tr-sf"><div class="col"><input id="trs-from" list="tr-cities" readonly placeholder="🔵 Откуда" value="${esc(q.from)}"><input id="trs-to" list="tr-cities" readonly placeholder="🟡 Куда" value="${esc(q.to)}"></div><button class="tr-swap" id="trs-swap" aria-label="Поменять местами">⇅</button></div>
-        <div class="tr-days">${[['today', 'Сегодня'], ['tomorrow', 'Завтра']].map(([k, l]) => `<button class="chip tog ${q.day === k ? 'on' : ''}" data-trday="${k}">${l}</button>`).join('')}<label class="chip tog tr-cal ${/^\d{4}/.test(q.day) ? 'on' : ''}" aria-label="Выбрать дату"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>${/^\d{4}/.test(q.day) ? `<span>${q.day.slice(8)}.${q.day.slice(5, 7)}</span>` : ''}<input type="date" id="trs-date" value="${/^\d{4}/.test(q.day) ? q.day : ''}"></label></div></div>
+        ${searchDates(q)}</div>
       ${!q.from && !q.to ? `<div class="tr-kinds tr-pop">${trPop().slice(0, 10).map(([a, b]) => `<button class="chip" data-trpop="${esc(a)}|${esc(b)}">${esc(a)} → ${esc(b)}</button>`).join('')}</div>` : ''}
       <div class="tr-kinds">${[['', 'Все'], ['car', TR_VT.car[0]], ['bus', TR_VT.bus[0]], ['now', '⚡ Трансфер']].map(([k, l]) => `<button class="chip tog ${(q.kind || '') === k ? 'on' : ''}" ${k === 'now' ? 'data-trnow' : `data-trkind="${k}"`}>${l}</button>`).join('')}</div>
       <div class="tr-khint">${q.kind ? TR_VT[q.kind][1] : 'Нужно срочно — «⚡ Трансфер»: машина только под вас, сразу'}</div>
       ${q.driver ? `<div class="chips" style="margin-bottom:10px"><button class="chip on" data-trnodrv>Только <x-t>${esc(q.driverName || 'этот водитель')}</x-t> ✕</button></div>` : ''}
       ${q.from && q.to ? `<button class="btn ${subbed ? '' : 'y'} sm" data-trsub style="width:100%;margin-bottom:10px">${subbed ? '🔔 Подписка включена — пришлём новые машины' : `🔔 Сообщать о новых машинах <x-t>${esc(q.from)}</x-t> → <x-t>${esc(q.to)}</x-t>`}</button>` : ''}
-      ${TR.role !== 'driver' ? '<button class="tr-ask" id="tr-ask">🙋 Не нашли? «Ищу машину» — водители предложат сами</button>' : ''}
+      ${TR.role !== 'driver' ? trAskCard() : ''}
       <div id="tr-list">${trFeedList()}</div>${TR.role !== 'driver' ? trNowCard() : ''}`;
   } else if (TR.tab === 'reqs') {
-    const d = st.driver, gp = trGroups('passenger');
-    h = d ? `<div class="lbl"><span>🙋 Пассажиры ищут машину</span></div>
-      ${(st.requests || []).filter(r => (!r.mine || !st.public) && (r.match || trDirOk(r))).sort((a, b) => b.match - a.match).map(r => `<div class="tr-box ${r.match ? 'tr-hl' : ''}"><div class="tr-row"><b><x-t>${esc(r.from)}</x-t> → <x-t>${esc(r.to)}</x-t></b><span class="tr-sub"><x-t>${esc(r.when)}</x-t></span></div>
-        <div class="tr-sub"><x-t>${esc(r.name || 'Пассажир')}</x-t> · мест: ${r.seats}${r.note ? ' · «' + esc(r.note) + '»' : ''}${r.match ? ' · <i class="tr-wait">по вашему маршруту</i>' : ''}</div>
-        ${r.offer ? `<div class="tr-sub">Вы предложили ${r.offer.price} лей · ${r.offer.status === 'accepted' ? '<i class="tr-ok">принято — телефон в боте</i>' : r.offer.status === 'declined' ? 'отказ' : 'ждёт ответа'}</div>` : `<button class="btn y sm" data-troffer="${r.id}" style="align-self:flex-start">💬 Предложить место</button>`}</div>`).join('')
-        || '<div class="tr-sub" style="padding:0 2px 12px">Сейчас никто не ищет — пришлём в бот, как только появится запрос по вашему маршруту.</div>'}` + (gp.length ? `<div class="lbl"><span>📣 Ищут машину в группах</span></div>${gp.map(trGroupCard).join('')}` : '') : `<div class="tr-box"><b style="font-size:17px">Станьте водителем трансферов</b><p class="tr-sub">Едете в Одессу или в Кишинёв не полным? Добавьте машину — пассажиры забронируют свободные места. Пока бесплатно.</p><button class="btn y big" id="tr-edit" style="width:100%">Заполнить профиль водителя</button></div>`;
+    h = st.driver ? trRequestSearch(st) : `<div class="tr-box"><b style="font-size:17px">Станьте водителем трансферов</b><p class="tr-sub">Едете в Одессу или в Кишинёв не полным? Добавьте машину — пассажиры забронируют свободные места. Пока бесплатно.</p><button class="btn y big" id="tr-edit" style="width:100%">Заполнить профиль водителя</button></div>`;
   } else if (TR.tab === 'driver') {
     const d = st.driver;
     h = d ? `<button class="btn y big" id="tr-newtrip" style="width:100%;margin-bottom:12px">＋ Новая поездка</button>
       ${st.my_trips.length ? st.my_trips.map(t => `<div class="tr-box"><div class="tr-row"><b><x-t>${esc(t.from)}</x-t> → <x-t>${esc(t.to)}</x-t></b><b class="tr-price">${t.price} лей</b></div>
         <div class="tr-sub"><x-t>${esc(t.when)}</x-t> · свободно ${t.free} из ${t.seats}</div>
         ${t.bookings.map(b => `<div class="tr-bk"><div class="t"><b><x-t>${esc(b.passenger || 'Пассажир')}</x-t> · ${b.seats} мест</b><span>${b.msg ? '«' + esc(b.msg) + '»' : ''}${b.passenger_phone ? ' 📞 ' + esc(b.passenger_phone) : ''}</span></div>
-          ${b.status === 'pending' ? `<button class="btn y sm" data-tracc="${b.id}">Принять</button><button class="btn sm" data-trdec="${b.id}">✕</button>` : `<button class="btn sm" data-trmap="${b.id}">🗺 Карта</button>`}</div>${b.status === 'accepted' ? trReach(b.passenger_phone, b.passenger_tg) : ''}`).join('') || '<div class="tr-sub">Броней пока нет</div>'}
+          ${b.status === 'pending' ? `<button class="btn y sm" data-tracc="${b.id}">Принять</button><button class="btn sm" data-trdec="${b.id}">✕</button>` : `<button class="btn sm" data-trmap="${b.id}">🗺 Карта</button>`}</div>${b.status === 'accepted' ? trReach(b.passenger_phone, b.passenger_tg) + (b.pickup_link ? `<button class="btn sm" data-pickup-map="${esc(b.pickup_link)}">📍 Точка посадки</button>` : '') : ''}`).join('') || '<div class="tr-sub">Броней пока нет</div>'}
         <div class="acts"><button class="btn sm" data-trrepeat="${t.id}">🔁 Повторить</button><button class="btn sm" data-trdel="${t.id}">Снять поездку</button></div></div>`).join('') : '<div class="tr-sub" style="padding:4px 2px 12px">Добавьте поездку — пассажиры увидят её в ленте.</div>'}
       ${(st.my_bookings || []).length || (st.my_requests || []).length ? `<button class="btn sm" data-trtab="mine" style="width:100%;margin-top:4px">🎫 Мои брони как пассажир</button>` : ''}` : `<div class="tr-box"><b style="font-size:17px">Станьте водителем трансферов</b><p class="tr-sub">Едете в Одессу или в Кишинёв не полным? Добавьте машину — пассажиры забронируют свободные места. Пока бесплатно.</p><button class="btn y big" id="tr-edit" style="width:100%">Заполнить профиль водителя</button></div>`;
   } else if (TR.tab === 'prof') {
     const d = st.driver, pf = (S.me && S.me.profile) || {};
-    h = `<div class="mi-profile"><div class="tr-me"><button data-trrole="passenger" class="${TR.role !== 'driver' ? 'on' : ''}">Я пассажир</button><button data-trrole="driver" class="${TR.role === 'driver' ? 'on' : ''}">Я водитель</button></div>`;
+    h = `<div class="mi-profile">${trProfileActions()}<div class="tr-me"><button data-trrole="passenger" class="${TR.role !== 'driver' ? 'on' : ''}">Я пассажир</button><button data-trrole="driver" class="${TR.role === 'driver' ? 'on' : ''}">Я водитель</button></div>`;
     if (TR.role === 'driver') h += d ? `<div class="tr-box"><div class="tr-row"><b class="mi-person">${miIdentity(d.name)}<x-t>${esc(d.name)}</x-t> ${d.verified ? '<span class="mi-check">✓</span>' : '<i class="tr-wait">ждёт проверки</i>'}</b><b>${trStars(d)}</b></div>
-        <div class="tr-sub"><x-t>${esc(d.car)}</x-t>${d.plate ? ' · ' + esc(d.plate) : ''} · ${d.trips || 0} поездок · ${d.reviews || 0} отзывов</div>
+        ${d.car ? carArt(d.car,true) : ""}
+        <div class="tr-sub"><x-t>${esc(d.car)}</x-t>${d.plate ? ' · ' + esc(d.plate) : ''}</div>
+        <div class="tr-sub" data-notr>${d.trips || 0} ${miText(plural(d.trips||0,'поездка','поездки','поездок'),d.trips===1?'cursă':'curse',plural(d.trips||0,'поїздка','поїздки','поїздок'))} · ${d.reviews || 0} ${miText(plural(d.reviews||0,'отзыв','отзыва','отзывов'),d.reviews===1?'recenzie':'recenzii',plural(d.reviews||0,'відгук','відгуки','відгуків'))}</div>
         ${trTrust(d)}${d.phone_ok ? '' : '<button class="btn sm" id="tr-phone-ok" style="align-self:flex-start">📞 Подтвердить телефон — значок доверия</button>'}
-        <div class="tr-photos">${Array.from({ length: d.photos }, (_, i) => `<div class="tr-ph"><img src="${trPhoto(st.me_id || S.me.id, i)}?v=${d.photos}" alt=""><button data-trphdel="${i}" aria-label="Удалить фото">✕</button></div>`).join('')}
+        <div class="tr-photos">${Array.from({ length: d.photos }, (_, i) => `<div class="tr-ph"><img src="${trPhoto(st.me_id || S.me.id, i, d)}" alt=""><button data-trphdel="${i}" aria-label="Удалить фото">✕</button></div>`).join('')}
           ${d.photos < 5 ? `<label class="tr-ph tr-add">＋ фото<input type="file" accept="image/*" id="tr-file" hidden></label>` : ''}</div>
         <div class="tr-ams">${amChips(d.amenities, st.amenities)}</div>
         <div class="acts"><button class="btn" id="tr-edit">✏️ Изменить профиль и машину</button></div></div>` : `<div class="tr-box"><b style="font-size:17px">Станьте водителем трансферов</b><p class="tr-sub">Едете в Одессу или в Кишинёв не полным? Добавьте машину — пассажиры забронируют свободные места. Пока бесплатно.</p><button class="btn y big" id="tr-edit" style="width:100%">Заполнить профиль водителя</button></div>`;
@@ -2173,12 +2745,12 @@ function trRender() {
     if (TR.role !== 'driver') h += `<button class="mi-action" data-trtab="mine">${miIcon('mine')}<span>Мои брони</span>›</button>`;
     h += trSettings() + '</div>';
   } else if (TR.tab === 'mine') {
-    const reqs = (st.my_requests || []).map(r => `<div class="tr-box tr-req"><div class="tr-row"><b>🙋 <x-t>${esc(r.from)}</x-t> → <x-t>${esc(r.to)}</x-t></b><span class="tr-sub"><x-t>${esc(r.when)}</x-t> · мест: ${r.seats}</span></div>
-      ${r.offers.length ? r.offers.map(o => `<div class="tr-bk"><div class="t"><b><x-t>${esc(o.driver.name || 'Водитель')}</x-t> · ${o.price} лей${o.at ? ' · ' + esc(o.at) : ''}</b><span><x-t>${esc(o.driver.car || '')}</x-t> · ${trStars(o.driver)} · ${o.driver.trips || 0} поездок${o.note ? ' · «' + esc(o.note) + '»' : ''}</span>${trTrust(o.driver)}${o.phone ? `<div class="tr-contact">📞 <b><x-t>${esc(o.phone)}</x-t></b></div>${trReach(o.phone, o.tg)}` : ''}</div>
+    const reqs = (st.my_requests || []).map(r => `<div class="tr-box tr-req"><div class="tr-row"><b>🙋 <x-t>${esc(r.from)}</x-t> → <x-t>${esc(r.to)}</x-t></b><span class="tr-sub"><x-t>${esc(r.when)}</x-t> · ${requestType(r)} · мест: ${r.seats}</span></div>
+      ${r.offers.length ? r.offers.map(o => `<div class="tr-bk"><div class="t"><b><x-t>${esc(o.driver.name || 'Водитель')}</x-t> · ${requestPrice(r,o.price)}${o.at ? ' · ' + esc(o.at) : ''}</b><span><x-t>${esc(o.driver.car || '')}</x-t> · ${trStars(o.driver)} · ${o.driver.trips || 0} поездок${o.note ? ' · «' + esc(o.note) + '»' : ''}</span>${trTrust(o.driver)}${o.phone ? `<div class="tr-contact">📞 <b><x-t>${esc(o.phone)}</x-t></b></div>${trReach(o.phone, o.tg)}` : ''}</div>
         ${o.status === 'pending' ? `<button class="btn y sm" data-troa="${o.id}">Принять</button><button class="btn sm" data-trod="${o.id}">✕</button>` : `<i class="tr-st ${o.status === 'accepted' ? 'ok' : 'no'}">${o.status === 'accepted' ? 'договорились' : 'отказ'}</i>`}</div>`).join('')
         : `<div class="tr-sub">${r.active ? 'Ждём предложений водителей — пришлём в бот.' : 'Запрос закрыт'}</div>`}
       ${r.active ? `<div class="acts"><button class="btn sm" data-trreqdel="${r.id}">Снять запрос</button></div>` : ''}</div>`).join('');
-    h = (TR.role !== 'driver' ? '<button class="tr-ask" id="tr-ask">🙋 Ищу машину — пусть водители предложат</button>' : '')
+    h = (TR.role !== 'driver' ? trAskCard() : '')
       + (reqs ? `<div class="lbl"><span>Мои запросы «ищу машину»</span></div>${reqs}<div class="lbl"><span>Брони</span></div>` : '');
     h += st.my_bookings.length ? st.my_bookings.map(b => `<div class="tr-box"><div class="tr-row"><b><x-t>${esc(b.from)}</x-t> → <x-t>${esc(b.to)}</x-t></b><i class="tr-st ${TR_ST[b.status][1]}">${TR_ST[b.status][0]}</i></div>
       <div class="tr-bkinfo"><div><i>📅</i><x-t>${esc(b.when)}</x-t></div><div><i>👥</i>${b.seats} ${plural(b.seats, 'место', 'места', 'мест')} · ${b.price * b.seats} лей — оплата водителю при посадке</div>
@@ -2204,7 +2776,7 @@ function trRender() {
       <div class="tile"><div class="n">${s.bookings || 0}</div><div class="l">броней за 7 дней</div></div><div class="tile"><div class="n">${Math.round((s.turnover || 0) * 0.1)} лей</div><div class="l">было бы 10% за 30 дней (сейчас бесплатно)</div></div></div>
       `;
     const drivers = `<div class="lbl"><span>Водители на проверке</span></div>
-      ${(st.unverified || []).map(d => `<div class="tr-bk"><div class="t"><b><x-t>${esc(d.name)}</x-t> · <x-t>${esc(d.car)}</x-t></b><span>📞 <x-t>${esc(d.phone)}</x-t> · фото: ${d.photos}</span></div><button class="btn y sm" data-trver="${d.id}">✓ Проверен</button>${d.photos ? `<div class="tr-gallery">${Array.from({length:d.photos},(_,i)=>`<img loading="lazy" src="${trPhoto(d.id,i)}" alt="Фото ${i+1}">`).join("")}</div>` : ""}</div>`).join('') || '<div class="tr-sub">Все проверены</div>'}`;
+      ${(st.unverified || []).map(d => `<div class="tr-bk"><div class="t"><b><x-t>${esc(d.name)}</x-t> · <x-t>${esc(d.car)}</x-t></b><span>📞 <x-t>${esc(d.phone)}</x-t> · фото: ${d.photos}</span></div><button class="btn y sm" data-trver="${d.id}">✓ Проверен</button>${d.photos ? `<div class="tr-gallery">${Array.from({length:d.photos},(_,i)=>`<img loading="lazy" src="${trPhoto(d.id, i, d)}" alt="Фото ${i+1}">`).join("")}</div>` : ""}</div>`).join('') || '<div class="tr-sub">Все проверены</div>'}`;
     h = miAdmin(st,summary,drivers,report,waiting,urgent);
   }
   const panel = $('#o-tr');
@@ -2215,6 +2787,7 @@ function trRender() {
   const avatar=panel.querySelector('.mi-face img');
   if(avatar){ avatar.onerror=()=>avatar.remove(); if(avatar.complete&&!avatar.naturalWidth) avatar.remove(); }
   if (TR.tab === 'feed') trBindSearch();
+  if (TR.tab === 'reqs' && st.driver) bindRequestSearch();
 }
 
 function trDriverForm() {
@@ -2223,8 +2796,9 @@ function trDriverForm() {
     <div class="field"><label>Имя</label><input id="trf-name" value="${esc(d.name || '')}"></div>
     <div class="field"><label>Телефон (пассажир получит после «Принять»)</label><input id="trf-phone" type="tel" value="${esc(d.phone || '')}"></div>
     <div class="lbl"><span>Что у вас</span></div>
-    <div class="tr-me" id="trf-vt">${[['car', '🚗 Легковая · попутчик'], ['bus', '🚐 Бус']].map(([k, l]) => `<button data-vt="${k}" class="${(d.vtype || ((d.seats || 4) >= 6 ? 'bus' : 'car')) === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="field"><label>Машина</label><input id="trf-car" placeholder="Mercedes Vito, серебристый" value="${esc(d.car || '')}"></div>
+    <div class="tr-me" id="trf-vt">${[['car', '🚗 Попутка'], ['minibus', '🚐 Микроавтобус'], ['bus', '🚌 Автобус']].map(([k, l]) => `<button data-vt="${k}" class="${(d.vtype || ((d.seats || 4) >= 6 ? 'bus' : 'car')) === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div id="vehicle-editor"></div>
+    <div class="field"><label>Машина</label><input maxlength="80" id="trf-car" placeholder="Mercedes Vito, серебристый" value="${esc(d.car || '')}"></div>
     <div class="qh"><div class="field"><label>Номер (необязательно)</label><input id="trf-plate" value="${esc(d.plate || '')}"></div><div class="field"><label>Мест для пассажиров</label><input id="trf-seats" type="number" min="1" max="20" value="${d.seats || 4}"></div></div>
     <div class="field"><label>Постоянные маршруты</label><input id="trf-routes" placeholder="Одесса ⇄ Кишинёв, Одесса ⇄ Тирасполь" value="${esc(d.routes || '')}"></div>
     <div class="lbl"><span>Удобства</span></div>
@@ -2232,29 +2806,33 @@ function trDriverForm() {
     <div class="field"><label>О себе</label><input id="trf-about" placeholder="Вожу 10 лет, помогу на границе" value="${esc(d.about || '')}"></div>
     <button class="btn y big" id="trf-save" style="width:100%">💾 Сохранить</button>
     <p class="tr-sub">Фото машины добавите после сохранения — до 5 штук.</p></div>`);
+  dialField('trf-phone');
+  const vehicleReady = typeof vehicleEditor === 'function' ? vehicleEditor(d.car || '') : () => true;
   $('#trf-vt').onclick = e => { const b = e.target.closest('[data-vt]'); if (!b) return; haptic(); $$('#trf-vt [data-vt]').forEach(x => x.classList.toggle('on', x === b)) };
   $('#trf-am').onclick = e => { const b = e.target.closest('[data-am]'); if (!b) return; haptic();
     if (b.dataset.am === 'smoke' || b.dataset.am === 'nosmoke') $$('#trf-am [data-am="smoke"],#trf-am [data-am="nosmoke"]').forEach(x => x !== b && x.classList.remove('on'));
     b.classList.toggle('on') };
   $('#trf-save').onclick = async () => {
-    const v = id => $('#trf-' + id).value.trim();
+    if (!vehicleReady()) return;
+    const v = id => id==='phone' ? phoneValue('trf-phone') : $('#trf-' + id).value.trim();
     try { await api('tr/driver', { method: 'POST', body: { name: v('name'), phone: v('phone'), car: v('car'), plate: v('plate'), seats: +v('seats'), routes: v('routes'), about: v('about'), vtype: ($('#trf-vt .on') || {}).dataset ? $('#trf-vt .on').dataset.vt : '',
       amenities: $$('#trf-am .on').map(b => b.dataset.am), contacts: { viber: true, whatsapp: true, telegram: true } } }); haptic('heavy'); toast('✅ Профиль сохранён'); TR.tab = 'prof'; trLoad() } catch (e) { toast(e.message) }
   };
 }
 function trTripForm(pre) {
-  const tm = pre ? new Date(pre.at * 1000 + 864e5) : new Date(Date.now() + 3 * 3600e3), pad = n => String(n).padStart(2, '0');
-  if (pre) while (tm < Date.now()) tm.setDate(tm.getDate() + 1);
-  const date = `${tm.getFullYear()}-${pad(tm.getMonth() + 1)}-${pad(tm.getDate())}`;
+  const next = new Date((pre ? trZoneDay.format(new Date(pre.at*1000)) : searchDay('today'))+'T12:00:00Z');
+  if (pre) next.setUTCDate(next.getUTCDate()+1);
+  const date = [searchDay('today'),next.toISOString().slice(0,10)].sort()[1];
   $('#o-tr').innerHTML = trShell(`<div class="tr-box"><b style="font-size:17px">Новая поездка</b>
     <datalist id="tr-cities">${TR_CITIES.map(c => `<option value="${c}">`).join('')}</datalist>
     <div class="qh"><div class="field"><label>Откуда</label><input id="trt-from" list="tr-cities" placeholder="Одесса"></div><div class="field"><label>Куда</label><input id="trt-to" list="tr-cities" placeholder="Кишинёв"></div></div>
-    <div class="qh"><div class="field"><label>Дата</label><input id="trt-date" type="date" value="${date}"></div><div class="field"><label>Выезд</label><input id="trt-time" type="time" value="${pad(tm.getHours())}:00"></div></div>
+    ${tripDateFields('trt',date,pre && pre.has_time!==false ? trZoneClock.format(new Date(pre.at*1000)) : '')}
     <div class="qh"><div class="field"><label>Цена за место, лей</label><input id="trt-price" type="number" inputmode="numeric" placeholder="400"></div><div class="field"><label>Свободных мест</label><input id="trt-seats" type="number" value="${(TR.st.driver || {}).seats || 3}"></div></div>
     <div class="qh"><div class="field"><label>Где посадка</label><input id="trt-pickup" placeholder="ж/д вокзал"></div><div class="field"><label>Где высадка</label><input id="trt-dropoff" placeholder="Привоз, центр"></div></div>
     <div class="field"><label>Через (остановки по пути, через запятую)</label><input id="trt-stops" placeholder="Паланка, Маяки"></div>
-    <div class="field"><label>Комментарий</label><input id="trt-note" placeholder="Через Паланку, беру посылки"></div>
+    <div class="field"><label>Комментарий</label><textarea rows="2" id="trt-note" placeholder="Через Паланку, беру посылки"></textarea></div>
     <button class="btn y big" id="trt-save" style="width:100%">📢 Опубликовать поездку</button></div>`);
+  bindTripDate('trt');
   $('#trt-save').onclick = async () => {
     const v = id => $('#trt-' + id).value.trim();
     try { await api('tr/trip', { method: 'POST', body: { from: v('from'), to: v('to'), date: v('date'), time: v('time'), price: +v('price'), seats: +v('seats'), pickup: v('pickup'), dropoff: v('dropoff'), stops: v('stops'), note: v('note') } });
@@ -2262,7 +2840,7 @@ function trTripForm(pre) {
   };
   if (pre) { const set = (id, v) => { if (v != null) $('#trt-' + id).value = v };
     set('from', pre.from); set('to', pre.to); set('price', pre.price); set('seats', pre.seats); set('pickup', pre.pickup); set('dropoff', pre.dropoff);
-    set('stops', (pre.stops || []).join(', ')); set('note', pre.note); $('#trt-time').value = `${pad(tm.getHours())}:${pad(tm.getMinutes())}` }
+    set('stops', (pre.stops || []).join(', ')); set('note', pre.note) }
 }
 async function trTrip(id) {
   TR.tripId = id;
@@ -2271,7 +2849,7 @@ async function trTrip(id) {
   const prof = S.me.profile || {};
   let seats = 1;
   $('#o-tr').innerHTML = trShell(`<button class="tr-back" id="tr-back">‹ Все поездки</button>
-    <div class="tr-gallery">${d.photos ? Array.from({ length: d.photos }, (_, i) => `<img src="${trPhoto(t.driver.id, i)}" alt="Фото машины ${i + 1}">`).join('') : carArt(d.car || t.driver.car, true)}</div>
+    <div class="tr-gallery">${d.photos ? Array.from({ length: d.photos }, (_, i) => `<img src="${trPhoto(t.driver.id, i, d)}" alt="Фото машины ${i + 1}">`).join('') : carArt(d.car || t.driver.car, true)}</div>
     <div class="tr-row" style="margin-top:12px"><b style="font-size:21px"><x-t>${esc(d.name || t.driver.name || '')}</x-t></b><b style="font-size:18px">${trStars(t.driver)}</b></div>
     <div class="tr-sub"><x-t>${esc(d.car || '')}</x-t> · ${t.driver.trips || 0} поездок · ${t.driver.reviews || 0} отзывов</div><div style="height:6px"></div>${trTrust(t.driver)}
     <div class="tr-ams" style="margin:10px 0">${amChips(t.driver.amenities, TR.st.amenities)}</div>
@@ -2287,15 +2865,16 @@ async function trTrip(id) {
     <div class="tr-box"><b>Забронировать</b>
       <div class="field" style="display:flex;align-items:center;justify-content:space-between"><label>Мест</label><div class="stepper"><button id="trb-minus">−</button><b id="trb-n">1</b><button id="trb-plus">＋</button></div></div>
       <div class="qh"><div class="field"><label>Имя</label><input id="trb-name" value="${esc(prof.name || S.me.name || '')}"></div><div class="field"><label>Телефон</label><input id="trb-phone" type="tel" value="${esc(prof.phone || store.get('phone', ''))}"></div></div>
-      <div class="field"><label>Сообщение водителю</label><input id="trb-msg" placeholder="Нас двое, один чемодан"></div>
+      <div class="field"><label>Сообщение водителю</label><textarea rows="2" id="trb-msg" placeholder="Нас двое, один чемодан"></textarea></div>
       <button class="btn y big" id="trb-go" style="width:100%">${t.driver.amenities.includes('instant') ? '⚡ Забронировать' : 'Отправить заявку'} · <span id="trb-sum">${t.price}</span> лей</button>
       <p class="tr-sub">Телефон водителя придёт, как только он примет заявку. Оплата водителю при посадке.</p></div>`);
   $('#o-tr').scrollTop = 0;
+  dialField('trb-phone'); pickupField('trb');
   const upd = () => { $('#trb-n').textContent = seats; $('#trb-sum').textContent = seats * t.price };
   $('#trb-minus').onclick = () => { seats = Math.max(1, seats - 1); upd() };
   $('#trb-plus').onclick = () => { seats = Math.min(t.free || 1, seats + 1); upd() };
   $('#trb-go').onclick = async () => {
-    try { const r = await api('tr/book', { method: 'POST', body: { trip_id: t.id, seats, name: $('#trb-name').value, phone: $('#trb-phone').value, msg: $('#trb-msg').value } });
+    try { const r = await api('tr/book', { method: 'POST', body: { pickup_point: pickupValue('trb'), trip_id: t.id, seats, name: $('#trb-name').value, phone: phoneValue('trb-phone'), msg: $('#trb-msg').value } });
       haptic('heavy'); toast(r.instant ? '⚡ Место ваше — телефон водителя в боте' : '✅ Заявка у водителя'); TR.tab = 'mine'; trLoad() } catch (e) { toast(e.message) }
   };
 }
@@ -2344,8 +2923,8 @@ const trCityPick = e => {
   const inp = e.target.closest && e.target.closest('#o-tr input[list="tr-cities"]'); if (!inp) return;
   if ($('#sheet').classList.contains('on')) { e.preventDefault(); return }
   e.preventDefault(); inp.blur(); haptic();
-  const lab = (inp.closest('.field') && inp.closest('.field').querySelector('label')) ? inp.closest('.field').querySelector('label').textContent : (inp.placeholder || '').replace(/^\W+/, '');
-  pickPlace(lab || 'Город', false, v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })) });
+  const lab = (inp.closest('.field') && inp.closest('.field').querySelector('label')) ? inp.closest('.field').querySelector('label').textContent : (inp.placeholder || '').replace(/^[🔵🟡 ]+/u, '');
+  pickPlace(lab || 'Город', inp.id.startsWith('trs-'), v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })) });
 };
 document.addEventListener('pointerdown', trCityPick, true);
 document.addEventListener('focusin', trCityPick, true);
@@ -2366,7 +2945,7 @@ $('#o-tr').onclick = async e => {
   else if ((x = g('[data-trrtdel]'))) { haptic(); const rs = trMyRoutes(); rs.splice(+x.dataset.trrtdel, 1); trSaveRoutes(rs) }
   else if ((x = g('#tr-rtadd'))) { haptic(); pickPlace('Откуда', false, a => a && pickPlace('Куда', false, b => b && trSaveRoutes([...trMyRoutes(), [a, b]]))) }
   else if ((x = g('[data-trkind]'))) { haptic(); TR.q.kind = x.dataset.trkind; trRender() }
-  else if ((x = g('[data-trnw]'))) { haptic(); TR.nowWhen = x.dataset.trnw; $$('[data-trnw]').forEach(b => b.classList.toggle('on', b === x)); const w = $('#trn-wa'); if (w) $('#o-tr').dispatchEvent(new Event('input')) }
+  else if ((x = g('[data-trnw]'))) { haptic(); TR.nowWhen = x.dataset.trnw; $$('[data-trnw]').forEach(b => b.classList.toggle('on', b === x)); const w = $('#trn-wa'); if (w) w.dispatchEvent(new Event('input', {bubbles:true})) }
   else if ((x = g('[data-trrvedit]'))) {
     haptic(); const f = $('#tr-rvform') || x.closest('.tr-box'); const id = x.dataset.trrvedit, box = $('#tr-rvform');
     box.innerHTML = `<div class="tr-box tr-hl"><b>${id ? 'Исправить отзыв' : 'Новый отзыв'}</b>
@@ -2378,11 +2957,19 @@ $('#o-tr').onclick = async e => {
   }
   else if ((x = g('[data-trrvdel]'))) { const id = x.dataset.trrvdel; const go = async () => { try { await api('tr/admin/review/' + id, { method: 'DELETE' }); toast('🗑 Удалено'); trTrip(TR.tripId) } catch (e) { toast(e.message) } }; if (tg && tg.showConfirm) tg.showConfirm('Удалить отзыв?', ok => ok && go()); else go() }
   else if ((x = g('[data-trtab]'))) { haptic(); TR.tab = x.dataset.trtab; TR.view = null; trRender(); $('#o-tr').scrollTop = 0 }
-  else if ((x = g('[data-trday]'))) { haptic(); TR.q.day = TR.q.day === x.dataset.trday ? '' : x.dataset.trday; trRender() }
+  else if ((x = g('[data-trday]'))) {
+    haptic(); const q=TR.tab==='reqs'?trRequestQuery:TR.q;
+    chooseSearchDay(q,q.day===x.dataset.trday?'':x.dataset.trday);
+  }
+  else if(g('[data-filter-clock]')){
+    const q=TR.tab==='reqs'?trRequestQuery:TR.q;
+    chooseClock(q.time,true,v=>{q.time=v;trRender()});
+  }
   else if (g('#trs-swap')) { haptic(); const q = TR.q; [q.from, q.to] = [$('#trs-to').value, $('#trs-from').value]; trRender(); $('#o-tr').setAttribute('data-mi-swap', '') }
   else if (g('#tr-ask')) { haptic(); trReqForm() }
   else if (g('#tr-dir-edit')) { haptic(); trDirScreen(true) }
   else if ((x = g('[data-trlang]'))) { setLang(x.dataset.trlang); trRender() }
+  else if (g('#mi-write')) { haptic(); trGroupDraft() }
   else if (g('#tr-invite')) { haptic(); trInvite() }
   else if (g('#tr-invcopy')) copy(trInviteLink(), 'Ссылка скопирована');
   else if (g('[data-trsub]')) { const q = TR.q; if ((TR.st.subs || []).some(x => trIs(q.from, x.from) && trIs(q.to, x.to))) return toast('Уже подписаны — отписаться можно в профиле');
@@ -2404,6 +2991,7 @@ $('#o-tr').onclick = async e => {
   else if ((x = g('[data-trdec]'))) act('tr/booking/' + x.dataset.trdec, { action: 'decline' }, 'Отказано');
   else if ((x = g('[data-trcancel]'))) act('tr/booking/' + x.dataset.trcancel, { action: 'cancel' }, 'Бронь отменена');
   else if ((x = g('[data-trver]'))) act('tr/verify/' + x.dataset.trver, { verified: true }, '✓ Водитель проверен');
+  else if ((x = g('[data-pickup-map]'))) { haptic(); openUrl(x.dataset.pickupMap) }
   else if ((x = g('[data-trmap]'))) { haptic(); trMap(+x.dataset.trmap) }
   else if ((x = g('[data-trrev]'))) { haptic(); trReview(+x.dataset.trrev) }
   else if ((x = g('[data-trdel]'))) { try { await api('tr/trip/' + x.dataset.trdel, { method: 'DELETE' }); toast('Поездка снята'); trLoad() } catch (er) { toast(er.message) } }

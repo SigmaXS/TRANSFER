@@ -916,3 +916,100 @@ Mercedes Vito, серебристый	Mercedes Vito, сріблястий	Merced
 ＋ Добавить	＋ Додати	＋ Adaugă
 Добавьте маршруты — заявки по ним будут наверху, и пришлём их в бот.	Додайте маршрути — заявки за ними будуть нагорі, і надішлемо їх у бот.	Adăugați trasee — cererile pe ele vor fi sus și vi le trimitem în bot.
 🛣 Маршруты сохранены	🛣 Маршрути збережено	🛣 Traseele sunt salvate
+Не нашли машину?	Не знайшли машину?	Nu ați găsit o mașină?
+Укажите маршрут и дату. Водители смогут сами прислать вам предложения с ценой в Telegram.	Вкажіть маршрут і дату. Водії зможуть самі надіслати вам пропозиції з ціною в Telegram.	Indicați ruta și data. Șoferii vă vor putea trimite direct pe Telegram oferte cu prețul călătoriei.
+Создать объявление	Створити оголошення	Creează un anunț
+Опубликовать объявление	Опублікувати оголошення	Publică anunțul
+Марка	Марка	Marcă
+Модель	Модель	Model
+Год	Рік	An
+Поколение	Покоління	Generație
+Кузов	Кузов	Caroserie
+Цвет	Колір	Culoare
+Поиск марки или модели	Пошук марки або моделі	Caută marca sau modelul
+Выбрать из каталога	Вибрати з каталогу	Alege din catalog
+Нет моей машины	Мого авто немає у списку	Mașina mea lipsește
+Нет совпадений	Збігів немає	Niciun rezultat
+Укажите марку и модель	Вкажіть марку та модель	Indicați marca și modelul
+Серебристый	Сріблястий	Argintiu
+Чёрный	Чорний	Negru
+Белый	Білий	Alb
+Серый	Сірий	Gri
+Синий	Синій	Albastru
+Красный	Червоний	Roșu
+Зелёный	Зелений	Verde
+Бежевый	Бежевий	Bej
+Седан	Седан	Sedan
+Кроссовер	Кросовер	Crossover
+Внедорожник	Позашляховик	SUV
+Хэтчбек	Хетчбек	Hatchback
+Лифтбек	Ліфтбек	Liftback
+Универсал	Універсал	Break
+Минивэн	Мінівен	Monovolum
+Микроавтобус	Мікроавтобус	Microbuz
+Купе	Купе	Coupé
+Пикап	Пікап	Pickup
+Поиск пассажиров	Пошук пасажирів	Caută pasageri
+Сбросить	Скинути	Resetează
+По вашему запросу	За вашим запитом	Rezultatele căutării
+По пути · часть маршрута	Дорогою · частина маршруту	În drum · o parte din traseu
+Точных совпадений пока нет	Точних збігів поки немає	Nu există încă potriviri exacte
+Пока нет заявок	Поки немає заявок	Încă nu sunt cereri
+Все заявки	Усі заявки	Toate cererile
+Выезд не раньше	Виїзд не раніше	Plecare începând cu
+Время выезда · необязательно	Час виїзду · необов’язково	Ora plecării · opțional
+Необязательно	Необов’язково	Opțional
+время по договорённости	час за домовленістю	ora se stabilește de comun acord
+Проверьте дату и время	Перевірте дату й час	Verificați data și ora
+Проверьте время	Перевірте час	Verificați ora
+Код страны	Код країни	Prefixul țării
+Номер телефона	Номер телефону	Număr de telefon
+Другая страна	Інша країна	Altă țară
+📍 Определить город по GPS	📍 Визначити місто за GPS	📍 Identifică localitatea prin GPS
+📍 Прикрепить моё местоположение	📍 Додати моє місцеперебування	📍 Atașează locația mea
+Точку получит диспетчер при отправке заявки.	Диспетчер отримає точку після надсилання заявки.	Dispecerul va primi locația la trimiterea cererii.
+Точку получит водитель только после подтверждения поездки.	Водій отримає точку лише після підтвердження поїздки.	Șoferul va primi locația doar după confirmarea călătoriei.
+Определяем местоположение…	Визначаємо місцеперебування…	Se determină locația…
+✓ Точка прикреплена · Убрать	✓ Точку додано · Видалити	✓ Locație atașată · Elimină
+Вы сейчас в другом городе	Ви зараз в іншому місті	Sunteți în altă localitate
+Город не найден. Введите его вручную.	Місто не знайдено. Введіть його вручну.	Localitatea nu a fost găsită. Introduceți-o manual.
+Нет доступа к геопозиции. Можно продолжить без неё.	Немає доступу до геолокації. Можна продовжити без неї.	Locația nu este disponibilă. Puteți continua fără ea.
+📍 Точка посадки	📍 Місце посадки	📍 Punct de îmbarcare
+Водители предложат цену. Телефон увидит только выбранный водитель.	Водії запропонують ціну. Номер телефону побачить лише вибраний водій.	Șoferii vor propune un preț. Doar șoferul ales va vedea numărul dvs.
+Телефон увидит только выбранный водитель.	Номер побачить лише вибраний водій.	Doar șoferul ales va vedea numărul dvs.
+Как хотите поехать?	Як хочете поїхати?	Cum doriți să călătoriți?
+🚗 Попутка	🚗 Попутка	🚗 Cu mașina
+🚐 Микроавтобус	🚐 Мікроавтобус	🚐 Microbuz
+🚌 Автобус	🚌 Автобус	🚌 Autobuz
+🚕 Трансфер	🚕 Трансфер	🚕 Transfer
+Любой транспорт	Будь-який транспорт	Orice transport
+Цена за одно место	Ціна за одне місце	Preț pentru un loc
+Цена за всю поездку	Ціна за всю поїздку	Preț pentru întreaga cursă
+За весь трансфер, лей	За весь трансфер, леїв	Transfer complet, lei
+лей за весь трансфер	леїв за весь трансфер	lei pentru tot transferul
+лей за место · всего	леїв за місце · разом	lei pe loc · total
+💬 Предложить цену	💬 Запропонувати ціну	💬 Propune un preț
+Пригласи друзей и получи бонус	Запроси друзів і отримай бонус	Invită prieteni și primește un bonus
+Бонусы скоро · Как это работает?	Бонуси незабаром · Як це працює?	Bonusuri în curând · Cum funcționează?
+Отправь другу личную ссылку. Когда он запустит бота по ней, приглашение появится здесь.	Надішли другу особисте посилання. Коли він запустить бота за ним, запрошення з’явиться тут.	Trimite unui prieten linkul tău. Când va porni botul prin link, invitația va apărea aici.
+Приглашения уже считаются. Бонусы пока не начисляются. Условия объявим отдельно.	Запрошення вже враховуються. Бонуси поки не нараховуються. Умови оголосимо окремо.	Invitațiile sunt deja înregistrate. Bonusurile încă nu se acordă. Vom anunța condițiile separat.
+Приглашено	Запрошено	Invitați
+Водителей	Водіїв	Șoferi
+Поездок	Поїздок	Curse
+Пригласить в Telegram	Запросити в Telegram	Invită pe Telegram
+Ссылка пока недоступна	Посилання поки недоступне	Link indisponibil momentan
+Создать заявку для групп	Створити заявку для груп	Creează un anunț pentru grupuri
+Ищу догон · Попутка · Трансфер	Шукаю догін · Попутка · Трансфер	Cursă pe traseu · Ocazie · Transfer
+Ищу догон	Шукаю догін	Caut o cursă pe traseu
+Ищу попутку	Шукаю попутку	Caut mașină de ocazie
+Ищу пассажиров	Шукаю пасажирів	Caut pasageri
+Ищу трансфер	Шукаю трансфер	Caut transfer
+Предлагаю трансфер	Пропоную трансфер	Ofer transfer
+Заявка для групп	Заявка для груп	Anunț pentru grupuri
+Объявление	Оголошення	Anunț
+Модель и цвет	Модель і колір	Model și culoare
+Добавить телефон в текст	Додати телефон до тексту	Adaugă telefonul în text
+В ленте не публикуется. Вы сами выбираете, куда отправить текст.	У стрічці не публікується. Ви самі обираєте, куди надіслати текст.	Nu apare în listă. Alegeți unde trimiteți textul.
+Проверьте данные заявки	Перевірте дані заявки	Verificați datele cererii
+Скопировать	Скопіювати	Copiază
+В группы	У групи	În grupuri
