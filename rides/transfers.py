@@ -80,6 +80,11 @@ CREATE TABLE IF NOT EXISTS tr_offers (
 ALTER TABLE tr_trips ADD COLUMN IF NOT EXISTS completed_at DOUBLE PRECISION;
 ALTER TABLE tr_trips ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MDL';
 ALTER TABLE tr_offers ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MDL';
+CREATE TABLE IF NOT EXISTS tr_model_requests (
+    model_key TEXT NOT NULL, user_id BIGINT NOT NULL, label TEXT NOT NULL,
+    created_at DOUBLE PRECISION NOT NULL, PRIMARY KEY(model_key,user_id));
+CREATE TABLE IF NOT EXISTS tr_catalog (
+    model_key TEXT PRIMARY KEY, make TEXT NOT NULL, model TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tr_layout (id INT PRIMARY KEY, blocks JSONB NOT NULL);
 ALTER TABLE tr_reviews ADD COLUMN IF NOT EXISTS name TEXT;      -- имя автора (для отзывов, добавленных админом)
 CREATE TABLE IF NOT EXISTS tr_searches (
@@ -798,10 +803,14 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
                            "text": r["text"] or "", "phone": phone, "phone_old": phone_old, "tg": r["author_username"],
                            "name": r["author_name"], "link": r["link"] or viber_group_link(r["chat"]), "chat": r["chat"], "ts": r["ts"],
                            "carrier": is_carrier(r)})
+        out["catalog"] = [dict(row) for row in await tr.pool.fetch("SELECT make, model FROM tr_catalog ORDER BY make, model")]
         out["groups"] = groups
         out["subs"] = [{"id": r["id"], "from": r["frm"], "to": r["dst"]} for r in await tr.pool.fetch(
             "SELECT * FROM tr_subs WHERE user_id=$1 ORDER BY id", uid)]
         if uid in ADMIN_IDS:
+            out["model_requests"] = [dict(row) for row in await tr.pool.fetch(
+                "SELECT model_key, min(label) AS label, count(*) AS votes FROM tr_model_requests "
+                "GROUP BY model_key ORDER BY votes DESC, min(created_at) LIMIT 100")]
             out["waiting"] = []
             for b in await tr.pool.fetch(
                     "SELECT b.id, b.created_at, b.seats, b.pname, t.frm, t.dst, t.at, t.has_time, t.driver_id FROM tr_bookings b "
@@ -943,6 +952,51 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         if user["id"] not in ADMIN_IDS:
             raise web.HTTPForbidden()
         return user
+
+    def model_key(value):
+        return re.sub(r"[\s-]+", "", value.casefold())
+
+    def model_text(value, limit):
+        label = " ".join(value.split()) if isinstance(value, str) else ""
+        if len(label) > limit or not re.fullmatch(r"[\w .+&'/-]+", label) or not any(c.isalnum() for c in label):
+            return ""
+        return label
+
+    async def request_model(request):
+        uid = (await user_ok(request))["id"]
+        label = model_text((await body(request)).get("label"), 60)
+        key = model_key(label)
+        if len(key) < 2 or not any(c.isalpha() for c in label):
+            return web.json_response({"error": "Укажите марку и модель"}, status=400)
+        async with tr.pool.acquire() as conn, conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock($1::bigint)", uid)
+            if await conn.fetchval("SELECT 1 FROM tr_catalog WHERE model_key=$1", key):
+                return web.json_response({"error": "Модель уже добавлена. Обновите каталог"}, status=409)
+            if await conn.fetchval("SELECT count(*) FROM tr_model_requests WHERE user_id=$1", uid) >= 10:
+                return web.json_response({"error": "У вас уже 10 открытых запросов"}, status=429)
+            saved = await conn.fetchval(
+                "INSERT INTO tr_model_requests(model_key,user_id,label,created_at) VALUES($1,$2,$3,$4) "
+                "ON CONFLICT DO NOTHING RETURNING true", key, uid, label, time.time())
+        return web.json_response({"ok": True, "duplicate": not saved})
+
+    async def resolve_model(request):
+        await admin_only(request)
+        data = await body(request)
+        key = data.get("model_key")
+        action = data.get("action")
+        if not isinstance(key, str) or action not in ("add", "close"):
+            raise web.HTTPBadRequest()
+        async with tr.pool.acquire() as conn, conn.transaction():
+            if not await conn.fetchval("SELECT 1 FROM tr_model_requests WHERE model_key=$1 FOR UPDATE", key):
+                return web.json_response({"error": "Запрос уже обработан"}, status=409)
+            if action == "add":
+                make, model = model_text(data.get("make"), 24), model_text(data.get("model"), 32)
+                if not make or not model or not any(c.isalpha() for c in make):
+                    return web.json_response({"error": "Проверьте марку и модель"}, status=400)
+                await conn.execute("INSERT INTO tr_catalog(model_key,make,model) VALUES($1,$2,$3) "
+                                   "ON CONFLICT DO NOTHING", model_key(make + model), make, model)
+            await conn.execute("DELETE FROM tr_model_requests WHERE model_key=$1", key)
+        return web.json_response({"ok": True})
 
     async def save_layout(request):
         await admin_only(request)
@@ -1371,6 +1425,8 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
     r.add_post("/app/api/tr/urgent", urgent)
     r.add_post("/app/api/tr/search", search_log)
     r.add_post("/app/api/tr/routes", routes_save)
+    r.add_post("/app/api/tr/model-request", request_model)
+    r.add_post("/app/api/tr/admin/model", resolve_model)
     r.add_post("/app/api/tr/admin/layout", save_layout)
     r.add_post(r"/app/api/tr/trip/{id:\d+}/finish", finish_trip)
     r.add_route("DELETE", "/app/api/tr/admin/review/{id:\\d+}", review_admin_del)

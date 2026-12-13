@@ -850,10 +850,13 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
                                                                       "Cache-Control": "no-cache"})
 
     async def fleet_asset(request):
-        return web.FileResponse(PAGE.parent / request.match_info["asset"],
-                                headers={"Cache-Control": "no-cache"})
+        asset = request.match_info["asset"]
+        headers = {"Cache-Control": "no-cache"}
+        if asset.endswith(".webp"):
+            headers["Content-Type"] = "image/webp"
+        return web.FileResponse(PAGE.parent / asset, headers=headers)
 
-    app.router.add_get(r"/app/{asset:cars\.js|fleet\.png}", fleet_asset)
+    app.router.add_get(r"/app/{asset:cars\.js|fleet\.png|fleet(?:-popular|-extra|-premium|-talisman|-carnival|-mkz|-aval|-es|-kia)\.webp}", fleet_asset)
     app.router.add_get("/app/i18n.tsv", i18n)
     app.router.add_get("/app", page)
     app.router.add_get("/app/", page)
