@@ -36,8 +36,8 @@ def contact_phone(post: dict) -> tuple[str | None, bool]:
 
 
 def imported_post(parsed, **kwargs):
-    """Extract from the complete text before the stored preview is truncated."""
+    """Keep the original group text for expandable transfer cards."""
     from .posts import post_from_group
 
     phone = group_phone(parsed.text)
-    return {**post_from_group(parsed, **kwargs), "phone": phone}
+    return {**post_from_group(parsed, **kwargs), "phone": phone, "text": parsed.text}

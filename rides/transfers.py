@@ -24,6 +24,8 @@ from aiohttp import web
 from .carrier import is_carrier
 from .group_phone import contact_phone
 from .posts import WEBAPP_URL, viber_group_link
+from datetime import timedelta
+from .places import PLACES
 from .timeparse import TZ, trip_label
 
 log = logging.getLogger("rides.transfers")
@@ -75,6 +77,10 @@ CREATE TABLE IF NOT EXISTS tr_subs (
 CREATE TABLE IF NOT EXISTS tr_offers (
     id SERIAL PRIMARY KEY, request_id INT, driver_id BIGINT, price INT, at TEXT, note TEXT, status TEXT DEFAULT 'pending',
     created_at DOUBLE PRECISION, decided_at DOUBLE PRECISION, UNIQUE (request_id, driver_id));
+ALTER TABLE tr_trips ADD COLUMN IF NOT EXISTS completed_at DOUBLE PRECISION;
+ALTER TABLE tr_trips ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MDL';
+ALTER TABLE tr_offers ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MDL';
+CREATE TABLE IF NOT EXISTS tr_layout (id INT PRIMARY KEY, blocks JSONB NOT NULL);
 ALTER TABLE tr_reviews ADD COLUMN IF NOT EXISTS name TEXT;      -- имя автора (для отзывов, добавленных админом)
 CREATE TABLE IF NOT EXISTS tr_searches (
     id SERIAL PRIMARY KEY, user_id BIGINT, frm TEXT, dst TEXT, day TEXT, kind TEXT, found INT, at DOUBLE PRECISION);
@@ -84,7 +90,9 @@ CREATE TABLE IF NOT EXISTS tr_urgent (
 """
 
 # одинаковые города в разном написании: «Одеса», «Odessa», «Chișinău» …
-CITY_ALIAS = {"одеса": "одесса", "odesa": "одесса", "odessa": "одесса", "chisinau": "кишинев", "chișinău": "кишинев",
+CITY_ALIAS = {"миколаїв": "николаев", "nikolaev": "николаев", "mykolaiv": "николаев", "днепропетровск": "днепр", "дніпропетровськ": "днепр", "дніпро": "днепр",
+              "dnepr": "днепр", "dnipro": "днепр", "dnepropetrovsk": "днепр", "dnipropetrovsk": "днепр",
+              "dnestrovsc": "днестровск", "dnestrovsk": "днестровск", "одеса": "одесса", "odesa": "одесса", "odessa": "одесса", "chisinau": "кишинев", "chișinău": "кишинев",
               "кишинэу": "кишинев", "kishinev": "кишинев", "tiraspol": "тирасполь", "bender": "бендеры",
               "тигина": "бендеры", "izmail": "измаил", "ізмаїл": "измаил", "київ": "киев", "kyiv": "киев",
               "iasi": "яссы", "iași": "яссы", "palanca": "паланка", "миколаїв": "николаев"}
@@ -227,7 +235,7 @@ class TrDB:
         return dict(r) if r else None
 
     async def booking(self, bid: int) -> dict | None:
-        r = await self.pool.fetchrow("SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.has_time, t.price, t.pickup FROM tr_bookings b "
+        r = await self.pool.fetchrow("SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.has_time, t.price, t.currency, t.completed_at, t.pickup FROM tr_bookings b "
                                      "JOIN tr_trips t ON t.id=b.trip_id WHERE b.id=$1", bid)
         return dict(r) if r else None
 
@@ -240,10 +248,22 @@ def offer_total(transport, price, seats):
     return price if transport == "transfer" else price * seats
 
 
-def offer_amount(transport, price, seats):
+def can_review(b):
+    return b["status"] == "accepted" and b["completed_at"] is not None and b["passenger_id"] != b["driver_id"]
+
+
+def currency_code(b):
+    code = b.get("currency", "MDL")
+    if code not in ("MDL", "EUR", "USD", "UAH"):
+        raise web.HTTPBadRequest(text="Проверьте валюту")
+    return code
+
+
+def offer_amount(transport, price, seats, currency="MDL"):
+    unit = "лей" if currency == "MDL" else currency
     if transport == "transfer":
-        return f"{price} лей за весь трансфер"
-    return f"{price} лей за место · всего {offer_total(transport, price, seats)} лей"
+        return f"{price} {unit} за весь трансфер"
+    return f"{price} {unit} за место · всего {offer_total(transport, price, seats)} {unit}"
 
 
 def pickup_point(body):
@@ -311,12 +331,15 @@ async def decide(tr: TrDB, bid: int, uid: int, accept: bool) -> tuple[bool, str]
         return False, "Бронь не найдена"
     if b["status"] != "pending":
         return False, "Уже решено"
-    if accept:
-        trip = await tr.trip(b["trip_id"])
-        if await tr.free_seats(trip) < b["seats"]:
+    async with tr.pool.acquire() as conn, conn.transaction():
+        trip = await conn.fetchrow("SELECT id, seats FROM tr_trips WHERE id=$1 AND active FOR UPDATE", b["trip_id"])
+        if not trip:
+            return False, "Поездка закрыта"
+        if accept and await TrDB(conn).free_seats(trip) < b["seats"]:
             return False, "Мест уже не хватает"
-    await tr.pool.execute("UPDATE tr_bookings SET status=$2, decided_at=$3 WHERE id=$1",
-                          bid, "accepted" if accept else "declined", time.time())
+        if not await conn.fetchval("UPDATE tr_bookings SET status=$2, decided_at=$3 WHERE id=$1 AND status='pending' RETURNING id",
+                                   bid, "accepted" if accept else "declined", time.time()):
+            return False, "Уже решено"
     d = await tr.driver(b["driver_id"]) or {}
     route = html.escape(f"{b['frm']} → {b['dst']}, {trip_when(b['at'], b['has_time'])}")
     try:
@@ -326,7 +349,7 @@ async def decide(tr: TrDB, bid: int, uid: int, accept: bool) -> tuple[bool, str]
                 f"✅ <b>{html.escape(d.get('name') or 'Водитель')} подтвердил бронь</b>\n{route} · мест: {b['seats']}\n\n"
                 f"🚘 {html.escape(d.get('car') or '')}\n📞 <b>{html.escape(d.get('phone') or '')}</b>\n"
                 + (f"📍 Посадка: {html.escape(b['pickup'])}\n" if b.get("pickup") else "")
-                + f"💰 {b['price'] * b['seats']} лей водителю при посадке\n\n{LIVE_HELP}",
+                + f"💰 {b['price'] * b['seats']} {b['currency']} водителю при посадке\n\n{LIVE_HELP}",
                 parse_mode="HTML", reply_markup=app_kb("🗺 Где водитель", "tr"))
             await BOT.send_message(
                 b["driver_id"],
@@ -368,11 +391,11 @@ async def offer_decide(tr: TrDB, oid: int, uid: int, accept: bool) -> tuple[bool
                 o["passenger_id"],
                 f"✅ <b>Договорились с {html.escape(d.get('name') or 'водителем')}</b>\n{route} · мест: {o['seats']}\n"
                 f"🚘 {html.escape(d.get('car') or '')}\n📞 <b>{html.escape(d.get('phone') or '')}</b>\n"
-                f"💰 {offer_total(o['transport'], o['price'], o['seats'])} лей водителю при посадке",
+                f"💰 {offer_total(o['transport'], o['price'], o['seats'])} {o['currency']} водителю при посадке",
                 parse_mode="HTML", reply_markup=InlineKeyboardMarkup(inline_keyboard=reach_kb(d.get("phone") or "")))
             await BOT.send_message(
                 o["driver_id"],
-                f"✅ <b>Пассажир принял ваше предложение</b>\n{route} · мест: {o['seats']} · {offer_total(o['transport'], o['price'], o['seats'])} лей\n"
+                f"✅ <b>Пассажир принял ваше предложение</b>\n{route} · мест: {o['seats']} · {offer_total(o['transport'], o['price'], o['seats'])} {o['currency']}\n"
                 f"👤 {html.escape(o['pname'] or '')} · 📞 <b>{html.escape(o['pphone'] or '')}</b>\nПозвоните, чтобы договориться о посадке." + pickup_message(o["pickup_point"]), disable_web_page_preview=True,
                 parse_mode="HTML", reply_markup=InlineKeyboardMarkup(inline_keyboard=reach_kb(o["pphone"] or "")))
             for r in others:
@@ -476,6 +499,8 @@ async def cb_review(cb: CallbackQuery, rides_db):
     uid = cb.from_user.id
     if not b or uid not in (b["driver_id"], b["passenger_id"]):
         return await cb.answer("Бронь не найдена")
+    if not can_review(b) or stars not in ("1","2","3","4","5"):
+        return await cb.answer("Отзыв доступен после завершения поездки")
     to_id = b["passenger_id"] if uid == b["driver_id"] else b["driver_id"]
     role = "driver" if to_id == b["driver_id"] else "passenger"
     await tr.pool.execute(
@@ -611,7 +636,7 @@ async def review_loop(rides_db) -> None:
                 continue
             rows = await rides_db.pool.fetch(
                 "SELECT b.id FROM tr_bookings b JOIN tr_trips t ON t.id=b.trip_id WHERE b.status='accepted' "
-                "AND NOT b.review_asked AND t.at < $1", time.time() - 3 * 3600)
+                "AND NOT b.review_asked AND t.completed_at IS NOT NULL AND b.passenger_id<>t.driver_id")
             tr = TrDB(rides_db.pool)
             for r in rows:
                 await rides_db.pool.execute("UPDATE tr_bookings SET review_asked=TRUE WHERE id=$1", r["id"])
@@ -673,15 +698,15 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         if d is None:
             d = drivers[t["driver_id"]] = await tr.driver(t["driver_id"]) or {"user_id": t["driver_id"]}
         return {"id": t["id"], "from": t["frm"], "to": t["dst"], "at": t["at"], "has_time": t["has_time"], "when": trip_when(t["at"], t["has_time"]),
-                "seats": t["seats"], "free": await tr.free_seats(t), "price": t["price"], "pickup": t["pickup"],
+                "seats": t["seats"], "free": await tr.free_seats(t), "price": t["price"], "currency": t["currency"], "pickup": t["pickup"],
                 "dropoff": t.get("dropoff"), "stops": _j(t.get("stops"), []), "note": t["note"], "driver": card(d)}
 
     async def booking_out(b: dict, uid: int) -> dict:
         d = await tr.driver(b["driver_id"]) or {}
         mine_review = await tr.pool.fetchval("SELECT stars FROM tr_reviews WHERE booking_id=$1 AND from_id=$2", b["id"], uid)
         out = {"id": b["id"], "trip_id": b["trip_id"], "from": b["frm"], "to": b["dst"], "when": trip_when(b["at"], b["has_time"]),
-               "at": b["at"], "seats": b["seats"], "price": b["price"], "status": b["status"], "msg": b["msg"],
-               "driver": card(d) if d else None, "passenger": b["pname"], "my_stars": mine_review,
+               "at": b["at"], "seats": b["seats"], "price": b["price"], "currency": b["currency"], "status": b["status"], "msg": b["msg"],
+               "driver": card(d) if d else None, "passenger": b["pname"], "my_stars": mine_review, "can_review": can_review(b), "completed": b["completed_at"] is not None,
                "i_am_driver": b["driver_id"] == uid, "i_am_passenger": b["passenger_id"] == uid}
         if b["status"] == "accepted":
             out["driver_phone"] = d.get("phone")
@@ -703,16 +728,19 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         me = await tr.driver(uid)
         my_trips = []
         for t in [dict(r) for r in await tr.pool.fetch(
-                "SELECT * FROM tr_trips WHERE driver_id=$1 AND active AND at > $2 ORDER BY at", uid, now - 6 * 3600)]:
+                "SELECT * FROM tr_trips WHERE driver_id=$1 AND active AND (at > $2 OR EXISTS (SELECT 1 FROM tr_bookings WHERE trip_id=tr_trips.id AND status='accepted')) ORDER BY at DESC", uid, now - 6 * 3600)]:
             o = await trip_out(t, drivers)
             o["bookings"] = [await booking_out(dict(b), uid) for b in await tr.pool.fetch(
-                "SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.has_time, t.price, t.pickup FROM tr_bookings b JOIN tr_trips t "
+                "SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.has_time, t.price, t.currency, t.completed_at, t.pickup FROM tr_bookings b JOIN tr_trips t "
                 "ON t.id=b.trip_id WHERE b.trip_id=$1 AND b.status IN ('pending','accepted') ORDER BY b.id", t["id"])]
+            o["can_finish"] = (t["at"] <= now if t["has_time"] else datetime.fromtimestamp(t["at"], TZ).date() <= datetime.now(TZ).date()) and any(b["status"] == "accepted" for b in o["bookings"])
             my_trips.append(o)
         mine = [await booking_out(dict(b), uid) for b in await tr.pool.fetch(
-            "SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.has_time, t.price, t.pickup FROM tr_bookings b JOIN tr_trips t "
-            "ON t.id=b.trip_id WHERE b.passenger_id=$1 AND t.at > $2 ORDER BY t.at DESC LIMIT 30", uid, now - 7 * 86400)]
-        out = {"public": PUBLIC, "admin": uid in ADMIN_IDS, "hotline": HOTLINE, "support_tg": await support_tg(), "amenities": AMENITIES, "feed": feed, "my_trips": my_trips,
+            "SELECT b.*, t.driver_id, t.frm, t.dst, t.at, t.has_time, t.price, t.currency, t.completed_at, t.pickup FROM tr_bookings b JOIN tr_trips t "
+            "ON t.id=b.trip_id WHERE b.passenger_id=$1 AND COALESCE(t.completed_at,t.at) > $2 ORDER BY COALESCE(t.completed_at,t.at) DESC LIMIT 30", uid, now - 7 * 86400)]
+        out = {"layout": _j(await tr.pool.fetchval("SELECT blocks FROM tr_layout WHERE id=1"), []),
+               "countries": {c: region for c, (region, _) in PLACES.items()},
+               "public": PUBLIC, "admin": uid in ADMIN_IDS, "hotline": HOTLINE, "support_tg": await support_tg(), "amenities": AMENITIES, "feed": feed, "my_trips": my_trips,
                "my_bookings": mine, "driver": None}
         if me:
             out["driver"] = {k: me.get(k) for k in ("name", "phone", "car", "plate", "seats", "amenities", "routes",
@@ -724,11 +752,11 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         my_routes = route_pairs(me.get("routes")) if me else []
         if me or uid in ADMIN_IDS:
             offered = {r["request_id"]: dict(r) for r in await tr.pool.fetch(
-                "SELECT request_id, price, status FROM tr_offers WHERE driver_id=$1", uid)}
+                "SELECT request_id, price, currency, status FROM tr_offers WHERE driver_id=$1", uid)}
             out["requests"] = [{"id": r["id"], "from": r["frm"], "to": r["dst"], "day": r["day"], "transport": r["transport"], "time": r["desired_time"], "when": request_when(r["day"], r["desired_time"]),
                                 "seats": r["seats"], "note": r["note"], "name": (r["pname"] or "").split(" ")[0],
                                 "mine": r["passenger_id"] == uid, "offer": offered.get(r["id"]),
-                                "match": bool(me) and (any(same_city(r["frm"], t["from"]) and same_city(r["dst"], t["to"])
+                                "match": bool(me) and (any(trip_serves({"frm": t["from"], "dst": t["to"], "stops": t["stops"]}, r["frm"], r["dst"])
                                                            for t in my_trips) or on_routes(my_routes, r["frm"], r["dst"]))}
                                for r in await tr.pool.fetch(
                 "SELECT * FROM tr_requests WHERE active AND day >= $1 ORDER BY day, id LIMIT 60", today)]
@@ -736,9 +764,9 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         for r in await tr.pool.fetch("SELECT * FROM tr_requests WHERE passenger_id=$1 AND day >= $2 ORDER BY day DESC, id DESC "
                                      "LIMIT 10", uid, today):
             offers = []
-            for o in await tr.pool.fetch("SELECT * FROM tr_offers WHERE request_id=$1 ORDER BY price, id", r["id"]):
+            for o in await tr.pool.fetch("SELECT * FROM tr_offers WHERE request_id=$1 ORDER BY currency, price, id", r["id"]):
                 d = await tr.driver(o["driver_id"]) or {"user_id": o["driver_id"]}
-                offers.append({"id": o["id"], "price": o["price"], "at": o["at"], "note": o["note"], "status": o["status"],
+                offers.append({"id": o["id"], "price": o["price"], "currency": o["currency"], "at": o["at"], "note": o["note"], "status": o["status"],
                                "driver": card(d), "phone": d.get("phone") if o["status"] == "accepted" else None,
                                "tg": d.get("username") if o["status"] == "accepted" else None})
             my_req.append({"id": r["id"], "from": r["frm"], "to": r["dst"], "transport": r["transport"], "time": r["desired_time"], "when": request_when(r["day"], r["desired_time"]), "seats": r["seats"],
@@ -767,7 +795,7 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             groups.append({"id": r["id"], "kind": r["kind"], "from": r["from_place"], "to": r["to_place"],
                            "at": r["trip_at"], "has_time": r["has_time"],
                            "when": trip_label(r["trip_at"], r["has_time"], r["when_label"]) if r["trip_at"] else r["when_label"] or "", "seats": r["seats"], "people": r["people"],
-                           "text": (r["text"] or "")[:400], "phone": phone, "phone_old": phone_old, "tg": r["author_username"],
+                           "text": r["text"] or "", "phone": phone, "phone_old": phone_old, "tg": r["author_username"],
                            "name": r["author_name"], "link": r["link"] or viber_group_link(r["chat"]), "chat": r["chat"], "ts": r["ts"],
                            "carrier": is_carrier(r)})
         out["groups"] = groups
@@ -788,7 +816,7 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
                 "SELECT (SELECT count(*) FROM tr_drivers) drivers, (SELECT count(*) FROM tr_drivers WHERE NOT verified) "
                 "unverified, (SELECT count(*) FROM tr_bookings WHERE created_at > $1) bookings, "
                 "(SELECT COALESCE(sum(b.seats*t.price),0) FROM tr_bookings b JOIN tr_trips t ON t.id=b.trip_id "
-                "WHERE b.status='accepted' AND b.created_at > $2) turnover", now - 7 * 86400, now - 30 * 86400))
+                "WHERE b.status='accepted' AND t.currency='MDL' AND b.created_at > $2) turnover", now - 7 * 86400, now - 30 * 86400))
             t30 = now - 30 * 86400
             out["report"] = {
                 "users": dict(await tr.pool.fetchrow(
@@ -916,22 +944,15 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             raise web.HTTPForbidden()
         return user
 
-    async def review_admin(request):
-        """Админ: исправить отзыв или добавить (например, со слов пассажира по телефону)."""
-        user = await admin_only(request)
-        b = await body(request)
-        stars = max(1, min(5, int(b.get("stars") or 5)))
-        text = str(b.get("text") or "").strip()[:500]
-        name = str(b.get("name") or "").strip()[:40] or None
-        if b.get("id"):
-            await tr.pool.execute("UPDATE tr_reviews SET stars=$2, text=$3, name=COALESCE($4, name) WHERE id=$1",
-                                  int(b["id"]), stars, text, name)
-        else:
-            if not name:
-                return web.json_response({"error": "Укажите имя автора отзыва"}, status=400)
-            await tr.pool.execute("INSERT INTO tr_reviews (booking_id, from_id, to_id, role, stars, text, name, at) "
-                                  "VALUES (NULL,$1,$2,'driver',$3,$4,$5,$6)", user["id"], int(b.get("driver_id") or 0),
-                                  stars, text, name, time.time())
+    async def save_layout(request):
+        await admin_only(request)
+        blocks = (await body(request)).get("blocks")
+        keys = ("results", "subscribe", "ask", "urgent")
+        if (not isinstance(blocks, list) or len(blocks) > 9
+                or any(not isinstance(x, str) or (x not in keys and not (x.startswith("text:") and 5 < len(x) <= 205 and x[5:].strip())) for x in blocks)
+                or any(blocks.count(k) != 1 for k in keys)):
+            return web.json_response({"error":"Проверьте блоки ленты"}, status=400)
+        await tr.pool.execute("INSERT INTO tr_layout VALUES(1,$1::jsonb) ON CONFLICT(id) DO UPDATE SET blocks=EXCLUDED.blocks", json.dumps(blocks))
         return web.json_response({"ok": True})
 
     async def review_admin_del(request):
@@ -977,14 +998,20 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         if not frm or not dst or price <= 0 or not 1 <= seats <= 20 or at < time.time() - 3600:
             return web.json_response({"error": "Заполните откуда, куда, дату, цену и места"}, status=400)
         stops = b.get("stops") or []
+        currency = currency_code(b)
         if isinstance(stops, str):
-            stops = stops.split(",")
-        stops = [str(x).strip()[:40] for x in stops if str(x).strip()][:6]
+            stops = [x.strip() for x in stops.split(",") if x.strip()]
+        if not isinstance(stops, list) or len(stops) > 6 or any(not isinstance(c, str) for c in stops):
+            raise web.HTTPBadRequest(text="Проверьте остановки")
+        cities = {city_key(c): c for c in PLACES}
+        stops = [cities.get(city_key(c)) for c in stops]
+        if None in stops or len({city_key(c) for c in [frm, *stops, dst]}) != len(stops) + 2:
+            return web.json_response({"error": "Выберите разные города из списка"}, status=400)
         tid = await tr.pool.fetchval(
-            "INSERT INTO tr_trips (driver_id, frm, dst, at, seats, price, pickup, note, created_at, dropoff, stops, has_time) "
-            "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12) RETURNING id", user["id"], frm, dst, at, seats, price,
+            "INSERT INTO tr_trips (driver_id, frm, dst, at, seats, price, pickup, note, created_at, dropoff, stops, has_time, currency) "
+            "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13) RETURNING id", user["id"], frm, dst, at, seats, price,
             str(b.get("pickup") or "").strip()[:80], str(b.get("note") or "").strip()[:200], time.time(),
-            str(b.get("dropoff") or "").strip()[:80], json.dumps(stops, ensure_ascii=False), bool(clock))
+            str(b.get("dropoff") or "").strip()[:80], json.dumps(stops, ensure_ascii=False), bool(clock), currency)
         # пассажиры, которые на этот день ищут машину по этому маршруту, узнают сразу
         t = await tr.trip(tid)
         day = datetime.fromtimestamp(at, TZ).strftime("%Y-%m-%d")
@@ -998,7 +1025,7 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             try:
                 await BOT.send_message(
                     r["passenger_id"], f"🚐 <b>Появилась машина по вашему запросу</b>\n{html.escape(frm)} → {html.escape(dst)}, "
-                    f"{trip_when(at, bool(clock))} · {price} лей/место\n🚘 {html.escape(d.get('car') or '')} · {html.escape(d.get('name') or '')}",
+                    f"{trip_when(at, bool(clock))} · {price} {currency}/место\n🚘 {html.escape(d.get('car') or '')} · {html.escape(d.get('name') or '')}",
                     parse_mode="HTML", reply_markup=app_kb("🚐 Посмотреть и забронировать", f"tr&t={tid}"))
                 sent += 1
                 told.add(r["passenger_id"])
@@ -1011,12 +1038,29 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             try:
                 await BOT.send_message(
                     r["user_id"], f"🔔 <b>Новая машина по вашей подписке</b>\n{html.escape(frm)} → {html.escape(dst)}, "
-                    f"{trip_when(at, bool(clock))} · {price} лей/место\n🚘 {html.escape(d.get('car') or '')} · {html.escape(d.get('name') or '')}",
+                    f"{trip_when(at, bool(clock))} · {price} {currency}/место\n🚘 {html.escape(d.get('car') or '')} · {html.escape(d.get('name') or '')}",
                     parse_mode="HTML", reply_markup=app_kb("🚐 Посмотреть и забронировать", f"tr&t={tid}"))
                 sent += 1
             except Exception as e:  # noqa: BLE001
                 log.info("trip→sub notify: %s", e)
         return web.json_response({"ok": True, "id": tid, "notified": sent})
+
+    async def finish_trip(request):
+        user = await user_ok(request)
+        tid = int(request.match_info["id"])
+        now = datetime.now(TZ)
+        tomorrow = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+        async with tr.pool.acquire() as conn, conn.transaction():
+            await conn.fetchval("SELECT id FROM tr_trips WHERE id=$1 AND driver_id=$2 FOR UPDATE", tid, user["id"])
+            done = await conn.fetchval(
+                "UPDATE tr_trips SET active=false, completed_at=$3 WHERE id=$1 AND driver_id=$2 AND active "
+                "AND (at <= $3 OR (NOT has_time AND at < $4)) "
+                "AND EXISTS(SELECT 1 FROM tr_bookings WHERE trip_id=$1 AND status='accepted') RETURNING id",
+                tid, user["id"], now.timestamp(), tomorrow.timestamp())
+            if not done:
+                return web.json_response({"error":"Завершить поездку пока нельзя"}, status=400)
+            await conn.execute("UPDATE tr_bookings SET status='declined' WHERE trip_id=$1 AND status='pending'", tid)
+        return web.json_response({"ok": True})
 
     async def trip_del(request):
         user = await user_ok(request)
@@ -1040,23 +1084,29 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         if not phone:
             return web.json_response({"error": "Укажите телефон — водитель получит его после «Принять»"}, status=400)
         msg = str(b.get("msg") or "").strip()[:300]
-        bid = await tr.pool.fetchval(
-            "INSERT INTO tr_bookings (trip_id, passenger_id, pname, pphone, username, seats, msg, created_at, pickup_point) "
-            "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id", t["id"], user["id"], name, phone, user.get("username"),
-            seats, msg, time.time(), pickup_point(b))
+        async with tr.pool.acquire() as conn, conn.transaction():
+            if not await conn.fetchval("SELECT id FROM tr_trips WHERE id=$1 AND active FOR UPDATE", t["id"]):
+                return web.json_response({"error": "Поездка закрыта"}, status=409)
+            bid = await conn.fetchval(
+                "INSERT INTO tr_bookings (trip_id, passenger_id, pname, pphone, username, seats, msg, created_at, pickup_point) "
+                "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id", t["id"], user["id"], name, phone, user.get("username"),
+                seats, msg, time.time(), pickup_point(b))
         try:
             await BOT.send_message(
                 t["driver_id"],
                 f"🙋 <b>Новая заявка на {seats} мест(а)</b>\n{html.escape(t['frm'])} → {html.escape(t['dst'])}, "
                 f"{trip_when(t['at'], t['has_time'])}\n👤 {html.escape(name or 'пассажир')}"
                 + (f"\n💬 «{html.escape(msg)}»" if msg else "")
-                + f"\n💰 {t['price'] * seats} лей\n\nТелефон пассажира придёт после «Принять».",
+                + f"\n💰 {t['price'] * seats} {t['currency']}\n\nТелефон пассажира придёт после «Принять».",
                 parse_mode="HTML", reply_markup=booking_kb(bid))
         except Exception as e:  # noqa: BLE001
             log.info("book notify: %s", e)
         d = await tr.driver(t["driver_id"]) or {}
         if "instant" in (d.get("amenities") or []):      # мгновенная бронь: без ожидания «Принять»
-            await decide(tr, bid, t["driver_id"], True)
+            ok, msg = await decide(tr, bid, t["driver_id"], True)
+            if not ok:
+                await tr.pool.execute("UPDATE tr_bookings SET status='declined' WHERE id=$1 AND status='pending'", bid)
+                return web.json_response({"error": msg}, status=409)
         return web.json_response({"ok": True, "id": bid, "instant": "instant" in (d.get("amenities") or [])})
 
     async def booking_act(request):
@@ -1068,8 +1118,14 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
             return web.json_response({"ok": ok, "error": None if ok else msg}, status=200 if ok else 400)
         if a == "cancel":
             b = await tr.booking(bid)
-            if b and b["passenger_id"] == user["id"] and b["status"] in ("pending", "accepted"):
-                await tr.pool.execute("UPDATE tr_bookings SET status='cancelled', decided_at=$2 WHERE id=$1", bid, time.time())
+            if b and b["passenger_id"] == user["id"] and b["completed_at"] is None and b["status"] in ("pending", "accepted"):
+                async with tr.pool.acquire() as conn, conn.transaction():
+                    await conn.fetchval("SELECT id FROM tr_trips WHERE id=$1 FOR UPDATE", b["trip_id"])
+                    if not await conn.fetchval(
+                            "UPDATE tr_bookings SET status='cancelled', decided_at=$2 WHERE id=$1 "
+                            "AND status IN ('accepted','pending') AND EXISTS(SELECT 1 FROM tr_trips "
+                            "WHERE id=$3 AND completed_at IS NULL) RETURNING id", bid, time.time(), b["trip_id"]):
+                        return web.json_response({"error": "Бронь уже закрыта"}, status=409)
                 try:
                     await BOT.send_message(b["driver_id"], f"↩️ Пассажир {html.escape(b['pname'] or '')} отменил бронь: "
                                            f"{html.escape(b['frm'])} → {html.escape(b['dst'])}, {trip_when(b['at'], b['has_time'])}")
@@ -1085,6 +1141,8 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         uid = user["id"]
         if not bk or uid not in (bk["driver_id"], bk["passenger_id"]) or bk["status"] != "accepted":
             return web.json_response({"error": "Бронь не найдена"}, status=404)
+        if not can_review(bk):
+            return web.json_response({"error": "Отзыв доступен после завершения поездки"}, status=403)
         to_id = bk["passenger_id"] if uid == bk["driver_id"] else bk["driver_id"]
         role = "driver" if to_id == bk["driver_id"] else "passenger"
         stars = max(1, min(5, int(b.get("stars") or 5)))
@@ -1177,8 +1235,8 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         for t in await tr.pool.fetch("SELECT * FROM tr_trips WHERE active AND at BETWEEN $1 AND $2", d0 - 86400, d0 + 2 * 86400):
             if trip_serves(dict(t), frm, dst):
                 drivers.add(t["driver_id"])
-        for t in await tr.pool.fetch("SELECT DISTINCT driver_id, frm, dst FROM tr_trips WHERE created_at > $1", time.time() - 90 * 86400):
-            if same_city(t["frm"], frm) and same_city(t["dst"], dst):
+        for t in await tr.pool.fetch("SELECT DISTINCT driver_id, frm, dst, stops FROM tr_trips WHERE created_at > $1", time.time() - 90 * 86400):
+            if trip_serves(dict(t), frm, dst):
                 drivers.add(t["driver_id"])
         for d in await tr.pool.fetch("SELECT user_id, routes FROM tr_drivers WHERE routes <> ''"):
             words = re.findall(r"[\wё'-]+", (d["routes"] or "").lower())
@@ -1230,17 +1288,18 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
         except ValueError:
             return web.json_response({"error": "Проверьте время"}, status=400)
         note = str(b.get("note") or "").strip()[:200]
+        currency = currency_code(b)
         oid = await tr.pool.fetchval(
-            "INSERT INTO tr_offers (request_id, driver_id, price, at, note, created_at) VALUES ($1,$2,$3,$4,$5,$6) "
-            "ON CONFLICT (request_id, driver_id) DO UPDATE SET price=$3, at=$4, note=$5, status='pending', created_at=$6 "
-            "RETURNING id", r["id"], user["id"], price, at, note, time.time())
+            "INSERT INTO tr_offers (request_id, driver_id, price, at, note, created_at, currency) VALUES ($1,$2,$3,$4,$5,$6,$7) "
+            "ON CONFLICT (request_id, driver_id) DO UPDATE SET currency=$7, price=$3, at=$4, note=$5, status='pending', created_at=$6 "
+            "RETURNING id", r["id"], user["id"], price, at, note, time.time(), currency)
         badges = " · ".join(x for x in ("✓ проверен" if d.get("verified") else "", "📞 телефон подтверждён" if d.get("phone_ok") else "",
                                          f"★ {d['rating']}" if d.get("rating") else "★ новый") if x)
         try:
             await BOT.send_message(
                 r["passenger_id"],
                 f"🚐 <b>Водитель предлагает место</b>\n{html.escape(r['frm'])} → {html.escape(r['dst'])}, {day_label(r['day'])}"
-                + (f" в {html.escape(at)}" if at else "") + f"\n{REQUEST_TYPES[r['transport']]}\n💰 <b>{offer_amount(r['transport'], price, r['seats'])}</b>\n"
+                + (f" в {html.escape(at)}" if at else "") + f"\n{REQUEST_TYPES[r['transport']]}\n💰 <b>{offer_amount(r['transport'], price, r['seats'], currency)}</b>\n"
                 f"👤 {html.escape(d.get('name') or '')} · 🚘 {html.escape(d.get('car') or '')}\n{badges} · {d.get('trips') or 0} поездок"
                 + (f"\n💬 «{html.escape(note)}»" if note else "") + "\n\nПримете — получите телефон водителя.",
                 parse_mode="HTML", reply_markup=offer_kb(oid))
@@ -1312,7 +1371,8 @@ def make_transfers(app: web.Application, db, auth, body) -> None:
     r.add_post("/app/api/tr/urgent", urgent)
     r.add_post("/app/api/tr/search", search_log)
     r.add_post("/app/api/tr/routes", routes_save)
-    r.add_post("/app/api/tr/admin/review", review_admin)
+    r.add_post("/app/api/tr/admin/layout", save_layout)
+    r.add_post(r"/app/api/tr/trip/{id:\d+}/finish", finish_trip)
     r.add_route("DELETE", "/app/api/tr/admin/review/{id:\\d+}", review_admin_del)
     r.add_post("/app/api/tr/prefs", prefs)
     r.add_post("/app/api/tr/sub", sub_add)
