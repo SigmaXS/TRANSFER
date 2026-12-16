@@ -497,10 +497,11 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         b = await body(request)
         frm, to = _spec(b.get("from")), _spec(b.get("to"))
         want = PASSENGER if b.get("want") == PASSENGER else DRIVER
-        if not (frm or to):
-            return web.json_response({"ok": False, "error": "Укажите откуда или куда"}, status=400)
+        if not frm or not to or frm.casefold() == to.casefold():
+            return web.json_response({"ok": False, "error": "Укажите два разных города"}, status=400)
         for r in await db.filter_rows(user["id"]):
-            if r["want"] == want and r["from_place"] == frm and r["to_place"] == to:
+            if r["want"] == want and ((r["from_place"], r["to_place"]) == (frm, to)
+                    or (r["both_ways"] and (r["from_place"], r["to_place"]) == (to, frm))):
                 await db.set_filter_enabled(user["id"], r["id"], True)
                 return web.json_response({"ok": True, "id": r["id"]})
         await db.add_filter(user["id"], Filter(ROUTE, frm, to, both_ways=bool(b.get("both", True))), want)
@@ -856,7 +857,7 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
             headers["Content-Type"] = "image/webp"
         return web.FileResponse(PAGE.parent / asset, headers=headers)
 
-    app.router.add_get(r"/app/{asset:cars\.js|fleet\.png|fleet(?:-popular|-extra|-premium|-talisman|-carnival|-mkz|-aval|-es|-kia)\.webp}", fleet_asset)
+    app.router.add_get(r"/app/{asset:road\.webp|cars\.js|fleet\.png|fleet(?:-popular|-extra|-premium|-talisman|-carnival|-mkz|-aval|-es|-kia)\.webp}", fleet_asset)
     app.router.add_get("/app/i18n.tsv", i18n)
     app.router.add_get("/app", page)
     app.router.add_get("/app/", page)

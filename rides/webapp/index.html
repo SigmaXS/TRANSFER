@@ -676,29 +676,93 @@ a{color:inherit;text-decoration:none}
 .mi-source-actions:not(:empty){border-top:1px solid #ffffff1a;padding-top:3px;margin-bottom:-5px}
 .mi-source-actions [data-group-report]{margin-left:auto;font-size:12px;color:#aac0d6}
 .mi-source-actions:empty{display:none}
+
+
+/* Main rides search */
+#v-search,#route-check{background:#081322;color:#f5f8ff;--sur:#12273c;--line:#29435c;--tx:#f6f9ff;--tx2:#cad7e6;--mut:#a0b3cb;--acc:#ffcd23}
+#v-search{padding:0 max(13px,calc((100% - 540px)/2)) 28px}
+#v-search .mi-brand{display:flex;align-items:center;justify-content:center;font-size:22px;letter-spacing:-.7px;font-weight:800;gap:7px;height:52px}
+#landscape{display:block;width:calc(100% + 26px);margin:-5px -13px 0;mask-image:linear-gradient(transparent,#000 15%,#000 82%,transparent)}
+#v-search h1{font-size:30px;margin:10px 5px 18px;letter-spacing:-1px}
+#v-search .route,#v-search .card,#recent .grp{background:linear-gradient(116deg,#162e47,#0e2033);border:1px solid #27415c;border-radius:16px}
+#v-search .rf{min-height:63px;padding:8px 58px 8px 17px;gap:15px}
+#v-search .rf .l{font-size:13px;color:#b1c2d9;margin-bottom:3px}
+#v-search .rf .v{font-size:17px;font-weight:500;overflow-wrap:anywhere}
+#v-search .dot{width:15px;height:15px;border:4px solid #a4ed68;background:#13283e!important;z-index:1}
+#v-search .rf+.rf .dot{border-color:#ff8974;border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
+#v-search .route:before{content:'';position:absolute;top:32%;bottom:32%;left:29px;border-left:2px dashed #a2b3c9}
+#swap{width:40px;height:40px;font-size:21px;color:white;background:#1d3853}
+#days{display:grid;grid-template-columns:1fr 1.06fr 1fr auto;gap:7px;margin:17px 0}
+#days .chip{position:relative;display:grid;place-items:center;padding:8px 6px;min-height:39px;color:#e4edf8;font-size:clamp(12px,3.6vw,15px);border-radius:11px;background:#102338}
+#days .chip.on{border-color:#ffcc22;box-shadow:inset 0 0 0 1px #ffcc22;color:#ffcc22}
+#days label{overflow:hidden;min-width:40px}
+#days input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0}
+#days input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%}
+#v-search .primary,#route-check .primary{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;border-radius:13px;background:linear-gradient(110deg,#ffcd32,#ffc20b);color:#14191f;font-size:18px;font-weight:750;min-height:52px}
+#recent h3,#found{color:#aabbd1;font-size:15px;font-weight:500;margin:19px 4px 11px}
+#recent .it{width:100%;display:flex;align-items:center;gap:12px;padding:15px;font-size:15px}
+#recent span,#edit-search b{flex:1;text-align:left}
+#recent svg,#edit-search svg{flex:none}
+#edit-search,#save-route{display:flex;width:100%;align-items:center;justify-content:center;gap:12px;font-size:18px;min-height:47px;overflow-wrap:anywhere}
+#save-route{margin:9px 0;font-size:16px}
+#v-search:not(.results) :is(#edit-search,#save-route,#fabrow,#found),#v-search.results :is(#landscape,h1,.route,#find-trip,#recent){display:none!important}
+#v-search #list .card{margin:10px 0;padding:13px;box-shadow:none}
+#list .ct{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+#list strong{display:flex;align-items:center;gap:6px;color:#97e77b;font-size:14px}
+#list .time{color:#ffce25;font-size:18px;font-weight:750}
+#list .time.m{color:#a9bcd1;font-size:13px}
+#list .rt{font-weight:700;font-size:19px;line-height:1.25;margin:6px 0}
+#list .meta{color:#bdcde0;font-size:14px}
+#list .ad-copy{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere;text-align:left;font-size:14px;line-height:1.4;color:#dae5f1;margin:8px 0;width:100%}
+#list .ad-copy[aria-expanded=true]{display:block}
+#list .acts{display:flex;gap:8px;margin:12px 0 0}
+#list .acts .btn{display:flex;align-items:center;justify-content:center;flex:1;gap:6px;background:#203b57;color:#fff;border:1px solid #395877;border-radius:11px;padding:10px 3px;min-height:42px;font-size:14px}
+#list .more{display:block;width:100%;text-align:center;color:#c1d1e6;font-size:13px;font-weight:500;margin-top:9px;padding:10px 0 0}
+#route-check{width:min(90vw,360px);margin:auto;border:1px solid #30465a;border-radius:20px;padding:21px}
+#route-check::backdrop{background:#020813bd}
+#route-check p{margin:16px 0;overflow-wrap:anywhere}
+#route-check .cancel{width:100%;padding-top:15px}
+#nav{background:#0b1828;border-top:1px solid #1b334b}
+#nav button i{background:transparent;color:inherit}
+#nav svg{height:23px;width:23px}#v-search .acts svg{flex:none} #hdr-admin{display:none!important}
+#nav button{font-size:clamp(10px,2.9vw,12px)}
+#chat-btn{width:100%;margin-top:14px}
+#chat-btn:not(.new) i{display:none}
+#tour .bub{max-height:55vh;overflow:auto}
 </style>
 </head>
 <body>
 
 <!-- ============ ПОИСК ============ -->
-<section class="view withfab on" id="v-search">
-  <div class="hdr"><div class="logo">🚕</div><div class="t"><b>Попутчики</b><span>Молдова · ПМР · UA · EU</span></div><button class="sq lang-btn" id="hdr-lang" data-lang-btn aria-label="Язык" style="display:none">RU</button><button class="sq" id="hdr-admin" style="display:none" aria-label="Админ-панель">📊</button><button class="sq" data-tab="notify">🔔</button></div>
-  <div class="seg" id="seg-mode"><button data-mode="driver" class="on">🙋 Ищу машину<small>я пассажир</small></button><button data-mode="passenger">🚗 Ищу пассажиров<small>я водитель</small></button></div>
+<section class="view on" id="v-search">
+  <div class="mi-brand"><svg viewBox="0 0 48 30" width="40" aria-hidden="true"><path fill="#ffca19" d="M0 29Q8 7 42 1Q21 7 13 29ZM23 29Q25 9 43 1Q31 10 35 29ZM40 29Q34 12 45 2Q38 18 48 29Z"/></svg> MI Transfer</div>
+  <img id="landscape" src="/app/road.webp" alt="">
+  <h1>Куда поедем?</h1>
+  <button id="edit-search" aria-label="Изменить маршрут"></button>
+
   <div class="route">
     <button class="rf" data-pick="from"><span class="dot" style="background:var(--ok)"></span><div><div class="l">Откуда</div><div class="v" id="s-from"></div></div></button>
     <button class="rf" data-pick="to"><span class="dot" style="background:var(--dan)"></span><div><div class="l">Куда</div><div class="v" id="s-to"></div></div></button>
     <button class="swap" id="swap">⇅</button>
   </div>
   <div class="chips" id="days"></div>
-  <div class="lbl"><span id="found">Ищу…</span><button id="save-route">⭐ Сохранить маршрут</button></div>
+  <button class="primary" id="find-trip">Найти поездку</button>
+  <div id="recent"></div>
+  <div id="found"></div>
   <div id="list"></div>
+  <button id="save-route">Сохранить маршрут</button>
+  <div id="fabrow"><button class="primary" id="fab">＋ Создать объявление</button></div>
 </section>
-<div class="fabrow" id="fabrow"><button class="fab" id="fab">📢 Разместить: «Хочу поехать»</button><button class="fabchat" id="chat-btn" aria-label="Чат">💬<i></i></button></div>
+<dialog id="route-check"><h3>Сохранить маршрут?</h3><p></p><button class="primary">Сохранить</button><button class="cancel">Отмена</button></dialog>
+
+
+
 
 <!-- ============ МОИ ============ -->
 <section class="view" id="v-my">
   <div class="hdr"><div class="t"><b>Мои объявления</b><span>Активные заявки и свободные машины</span></div></div>
   <div id="my-list"></div>
+  <button class="btn" id="chat-btn" aria-label="Чат">Общий чат <i></i></button>
 </section>
 
 <!-- ============ УВЕДОМЛЕНИЯ ============ -->
@@ -726,6 +790,7 @@ a{color:inherit;text-decoration:none}
 <!-- ============ ПРОФИЛЬ ============ -->
 <section class="view" id="v-profile">
   <div class="hdr"><div class="logo">🚕</div><div class="t"><b id="p-name">Профиль</b><span>Попутчики · Молдова · ПМР · UA · EU</span></div></div>
+  <div class="acts"><button class="sq lang-btn" id="hdr-lang" data-lang-btn style="display:none">RU</button><button class="btn" id="hdr-admin" style="display:none">Админ-панель</button></div>
   <div id="p-admin"></div>
   <div class="lbl"><span>Я сейчас</span></div>
   <div class="grp">
@@ -753,7 +818,7 @@ a{color:inherit;text-decoration:none}
   <div class="lbl"><span>Начать заново</span></div>
   <div class="grp"><button class="it" id="p-reset"><div class="ic" style="background:var(--danbg)">🔄</div><div class="t"><b>Сбросить всё</b><span>Удалить маршруты уведомлений и выбранный маршрут</span></div><span class="arr">›</span></button></div>
   <div class="lbl"><span>Подсказки</span></div>
-  <div class="grp"><button class="it" id="p-tour"><div class="ic" style="background:var(--accdim)">👆</div><div class="t"><b>Как пользоваться</b><span>Покажу пальцем, что где — 1 минута</span></div><span class="arr">›</span></button></div>
+  <div class="grp"><button class="it" id="p-tour"><div class="ic" style="background:var(--accdim)">👆</div><div class="t"><b>Как пользоваться</b><span>Повторить подсказки по разделам</span></div><span class="arr">›</span></button></div>
   <div class="lbl"><span>Как это работает</span></div>
   <div class="card" style="font-size:13px;color:var(--tx2);line-height:1.5">Собираю поездки из групп попутчиков Viber и Telegram. Перевозчиков и рекламу убираю — остаются частные водители и пассажиры. Нашли поездку — звоните напрямую, о цене и месте встречи договаривайтесь с водителем.</div>
 </section>
@@ -951,7 +1016,7 @@ function intl(ph) {
 const pretty = ph => { const d = String(ph || '').replace(/\D/g, ''); const l = d.startsWith('373') ? '0' + d.slice(3) : d; return l.length === 9 ? l.replace(/(\d)(\d{2})(\d{3})(\d{3})/, '$1 $2 $3 $4') : ph };
 
 // ---------- состояние ----------
-const S = { me: null, places: { popular: [], all: [], ro: {} }, mode: store.get('mode', 'driver'), from: store.get('from', ''), to: store.get('to', ''),
+const S = { me: null, places: { popular: [], all: [], ro: {} }, mode: store.get('mode', 'driver'), from: '', to: '',
             day: 'all', counts: {}, items: [], tab: 'search', overlays: [],
             c: { kind: 'passenger', from: '', to: '', day: 'today', count: 1 } };
 
@@ -965,8 +1030,12 @@ function dayChips(withAll) {
   return out;
 }
 function renderDays() {
-  const order = dayChips(true); order.unshift(order.pop());   // «Все дни» первым
-  $('#days').innerHTML = order.map(([k, t]) => { const n = S.counts[k]; return `<button class="chip ${S.day === k ? 'on' : ''}" data-day="${k}">${t}${n != null ? `<i>${n}</i>` : ''}</button>` }).join('');
+  const custom = /^\d{4}-\d{2}-\d{2}$/.test(S.day);
+  $('#days').innerHTML = [['all','Все дни'],['today','Сегодня'],['tomorrow','Завтра']].map(([k,t]) =>
+    `<button class="chip ${S.day===k?'on':''}" data-day="${k}">${t}</button>`).join('')+
+    `<label class="chip ${custom?'on':''}">${custom?S.day.slice(5).split('-').reverse().join('.'):mainRideIcon('calendar')}<input aria-label="Дата поездки" type="date" min="${isoDay(0)}" max="${isoDay(60)}" value="${custom?S.day:''}"></label>`;
+  $('#days input').onchange=e=>{if(e.target.value){S.day=e.target.value;renderDays();loadRides()}};
+
   // «Разместить»: ближайшие дни + своя дата из календаря
   const cd = dayChips(false);
   if (/^\d{4}-\d{2}-\d{2}$/.test(S.c.day) && !cd.some(([k]) => k === S.c.day)) {
@@ -1008,25 +1077,43 @@ function findSnippet(it) {
   const words = t.split(' ').filter(w => w.length > 2 && !/^\+?\d/.test(w));
   return words.slice(0, 4).join(' ') || t.slice(0, 30);
 }
-function cardHtml(it, i) {
-  const text = (it.text || it.comment || '').trim();
-  const short = text.length > 170 ? text.slice(0, 170) + '…' : text;
-  const also = (it.also || []).length ? `+ ещё в ${it.also.length === 1 ? '1 группе' : it.also.length + ' группах'}` : '';
-  const meta = [who(it), it.source_label, also, it.ago].filter(Boolean).map(esc).join(' · ');
-  const call = it.phone ? `<a class="btn y" data-act="call" data-ph="${esc(it.phone)}">📞 Позвонить</a>` : '';
-  const acts = call + groupBtn(it);
-  const onlyGroup = !it.phone && !it.telegram && !it.msg_link && !it.own
-    ? `<div class="badge">💬 Телефона нет — ответить можно только в группе${it.source ? ' «' + esc(it.source.replace(/^Viber · /, '')) + '»' : ''}</div>` : '';
-  const oldPh = it.phone && it.phone_old ? `<div class="badge">📞 номер из прошлой заявки этого автора</div>` : '';
-  return `<div class="card${it.stale ? ' stale' : ''}" data-i="${i}">
-    <div class="ct">${cardTag(it)}${cardTime(it)}</div>
-    <div class="rt">${esc(routeOf(it))}</div><div class="meta">${meta}</div>
-    ${it.badge ? `<div class="badge">${esc(it.badge.icon + ' ' + it.badge.text)}</div>` : ''}
-    ${it.guess ? `<div class="badge">❔ ${it.guess === 'from' ? 'откуда' : 'куда'} не написано — возможно, уточните</div>` : ''}
-    ${short ? `<div class="txt">${esc(short)}</div>` : '<div style="height:10px"></div>'}
-    ${oldPh}${onlyGroup}
-    ${acts ? `<div class="acts">${acts}</div>` : ''}
-    <div class="more">Подробнее<span>${!it.own && typeof it.id === 'number' ? '<button class="rep" data-act="report" aria-label="Пожаловаться">⚠️ Не так?</button>' : ''}›</span></div></div>`;
+function mainRideIcon(name){
+  const paths={
+    search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+    my:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+    notify:'M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4zM10 21h4',
+    profile:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+    calendar:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4',
+    call:'M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4C11 24 0 10 4 3Z',
+    send:'M2 11L22 2l-5 20-6-7-3 3 1-5 8-7-10 7Z',
+    car:'M3 17v-6l3-7h12l3 7v6zM3 11h18M6 14h2m8 0h2M5 17v3m14-3v3',
+    clock:'M3 12a9 9 0 1 0 9-9 9 9 0 0 0-8 5M3 3v6h6m3-2v6l4 2',
+    edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',
+    star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'
+  };
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+}
+$$('#nav [data-tab]').forEach(b=>b.querySelector('i').innerHTML=mainRideIcon(b.dataset.tab));
+function cleanAd(value){
+  return String(value||'').replace(/(?:\+?(?:373|380?|40)[ \t.-]*)?(?:\(?0?\d{2,3}\)?[ \t.-]*)\d(?:[ \t-]*\d){5,7}(?!\d)/g,'').replace(/\n{3,}/g,'\n\n').trim();
+}
+function cardHtml(it,i){
+  const text=cleanAd(it.text||it.comment);
+  const car=it.kind==='driver', count=car?it.seats:it.people;
+  const source=/viber/i.test(it.source_label||it.source)?'Viber':it.telegram||it.msg_link||it.group_link?'Telegram':it.source_label;
+  const meta=[cleanAd(who(it)),count&&(car?count+' '+plural(count,'место','места','мест'):count+' чел.'),source].filter(Boolean).map(esc).join(' · ');
+  const call=it.phone?`<button class="btn" data-act="call" data-ph="${esc(it.phone)}">${mainRideIcon('call')}Позвонить</button>`:'';
+  const write=it.telegram||it.msg_link?groupBtn(it).replace(/>[^<]*<\/a>/,'>'+mainRideIcon('send')+'Написать</a>'):
+    it.phone?`<button class="btn" data-act="${source==='Viber'?'viber':'wa'}" data-ph="${esc(it.phone)}">${mainRideIcon('send')}Написать</button>`:groupBtn(it);
+  const tag=it.own||it.stale||it.parcel?cardTag(it):`<strong>${mainRideIcon(car?'car':'profile')}${car?'Свободная машина':'Ищет машину'}</strong>`;
+  return `<article class="card${it.stale?' stale':''}" data-i="${i}">
+    <div class="ct">${tag}${cardTime(it)}</div>
+    <div class="rt">${esc(routeOf(it))}</div>${meta?`<div class="meta">${meta}</div>`:''}
+    ${text?`<button class="ad-copy" aria-expanded="false" data-notr>${esc(text)}</button>`:''}
+    ${it.guess?'<div class="badge">Уточните маршрут у автора</div>':''}
+    ${it.phone_old?'<div class="badge">Номер из прошлой заявки автора</div>':''}
+    ${call||write?`<div class="acts">${call}${write}</div>`:''}
+    <button class="more">Подробнее ﹀</button></article>`;
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
@@ -1063,25 +1150,49 @@ function reportPost(it, onHidden) {
 }
 
 // ---------- поиск ----------
-function renderRoute() {
-  $('#s-from').textContent = S.from || 'Любой город'; $('#s-from').classList.toggle('ph', !S.from);
-  $('#s-to').textContent = S.to || 'Куда угодно'; $('#s-to').classList.toggle('ph', !S.to);
-  $$('#seg-mode button').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
-  $('#fab').textContent = S.mode === 'driver' ? '📢 Разместить: «Хочу поехать»' : '📢 Разместить: «Есть свободная машина»';
-  const saved = S.me && S.me.filters.some(f => f.want === S.mode && f.from === (S.from || null) && f.to === (S.to || null) && f.enabled);
-  $('#save-route').style.visibility = (S.from || S.to) ? 'visible' : 'hidden';
-  $('#save-route').textContent = saved ? '🔔 Маршрут сохранён' : '⭐ Сохранить маршрут';
-  store.set('mode', S.mode); store.set('from', S.from); store.set('to', S.to);
+const userKey=k=>'main2_'+(S.me?.id||'guest')+'_'+k;
+const complete=(a,b)=>!!(a?.trim()&&b?.trim()&&norm(a)!==norm(b));
+const recentRoutes=()=>store.get(userKey('routes'),[]);
+function renderRoute(){
+  const page=$('#v-search');
+  page.classList.toggle('results',!!S.results);
+  $('#s-from').textContent=S.from||'Укажите город';
+  $('#s-to').textContent=S.to||'Укажите город';
+  $('#find-trip').innerHTML=mainRideIcon('search')+(S.mode==='driver'?'Найти поездку':'Найти пассажиров');
+  $('#edit-search').innerHTML='← <b>'+esc(S.from)+' → '+esc(S.to)+'</b>'+mainRideIcon('edit');
+  const saved=S.me?.filters?.some(f=>f.want===S.mode&&f.enabled&&((f.from===S.from&&f.to===S.to)||(f.both&&f.to===S.from&&f.from===S.to)));
+  $('#save-route').disabled=!!saved;
+  $('#save-route').innerHTML=mainRideIcon('star')+(saved?'Маршрут сохранён':'Сохранить маршрут');
+  const recent=recentRoutes();
+  $('#recent').innerHTML=recent.length?'<h3>Недавние маршруты</h3><div class="grp">'+recent.map(([a,b],i)=>`<button class="it" data-recent="${i}">${mainRideIcon('clock')}<span>${esc(a)} → ${esc(b)}</span> ›</button>`).join('')+'</div>':'';
 }
+function routeHome(){
+  ++loadSeq; S.results=false; S.items=[]; $('#list').innerHTML=''; $('#found').textContent='';
+  renderRoute(); $('#v-search').scrollTop=0;
+}
+function runSearch(){
+  if(!S.from)return $('[data-pick="from"]').click();
+  if(!S.to)return $('[data-pick="to"]').click();
+  if(!complete(S.from,S.to))return toast('Выберите разные города');
+  store.set(userKey('routes'),[[S.from,S.to],...recentRoutes().filter(([a,b])=>a!==S.from||b!==S.to)].slice(0,2));
+  S.results=true; $('#v-search').scrollTop=0; loadRides();
+}
+$('#recent').onclick=e=>{
+  const row=e.target.closest('[data-recent]'); if(!row)return;
+  [S.from,S.to]=recentRoutes()[+row.dataset.recent];runSearch();
+};
+$('#find-trip').onclick=runSearch;
+$('#edit-search').onclick=routeHome;
 let loadSeq = 0;
 async function loadRides() {
   const seq = ++loadSeq;
   renderRoute();
+  if(!S.results || !complete(S.from,S.to))return;
   $('#found').textContent = 'Ищу…';
   $('#list').innerHTML = '<div class="skel"></div><div class="skel"></div>';
   const q = new URLSearchParams({ kind: S.mode, from: S.from, to: S.to, day: S.day });
   let r;
-  try { r = await api('rides?' + q) } catch (e) { if (seq === loadSeq) $('#list').innerHTML = `<div class="empty"><b>Не загрузилось</b>${esc(e.message)}</div>`; return }
+  try { r = await api('rides?' + q) } catch (e) { if(seq===loadSeq)$('#found').textContent=''; if (seq === loadSeq) $('#list').innerHTML = `<div class="empty"><b>Не загрузилось</b>${esc(e.message)}</div>`; return }
   if (seq !== loadSeq) return;
   if (r.locked) {
     $('#found').textContent = 'Заявки пассажиров';
@@ -1090,10 +1201,11 @@ async function loadRides() {
   }
   S.items = r.items; S.counts = r.counts || {}; renderDays();
   const live = r.items.filter(x => !x.stale).length;
-  $('#found').textContent = `Найдено ${live}`;
+  $('#found').textContent = `Найдено ${live} ${S.mode==='driver'?plural(live,'поездка','поездки','поездок'):plural(live,'заявка','заявки','заявок')}`;
+  guideSoon('results');
   if (!r.items.length) {
     const other = S.day !== 'all' ? `<button class="btn" id="all-days">Смотреть все дни</button>` : '';
-    $('#list').innerHTML = `<div class="empty"><b>Пока никого 🤷</b>Разместите заявку — водители увидят её сразу. Или сохраните маршрут, пришлю, как появится.<br>${other}</div>`;
+    $('#list').innerHTML = `<div class="empty"><b>Пока ничего не найдено</b>Сохраните маршрут или создайте объявление.<br>${other}</div>`;
     const b = $('#all-days'); if (b) b.onclick = () => { S.day = 'all'; renderDays(); loadRides() };
     return;
   }
@@ -1103,14 +1215,29 @@ async function loadRides() {
   $('#list').innerHTML = (liveHtml || (nOld ? '<div class="empty"><b>Сейчас никого 🤷</b>Ниже — кто ездит здесь часто, можно позвонить.</div>' : ''))
     + (nOld ? `<div class="oldblk"><div class="oldhd">🕓 Сейчас не едут, но часто ездят — можно позвонить <i>${nOld}</i></div>${old}</div>` : '');
 }
-$('#list').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openDetail(S.items[+c.dataset.i]) });
-$('#seg-mode').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.mode === S.mode) return; haptic(); S.mode = b.dataset.mode; loadRides() };
+$('#list').addEventListener('click', e=>{
+  const text=e.target.closest('.ad-copy');
+  if(text){text.setAttribute('aria-expanded',String(text.getAttribute('aria-expanded')!=='true'));return}
+  const c=e.target.closest('.card'); if(c)openDetail(S.items[+c.dataset.i]);
+});
 $('#swap').onclick = () => { haptic(); [S.from, S.to] = [S.to, S.from]; loadRides() };
 $('#days').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; haptic(); S.day = b.dataset.day; renderDays(); loadRides() };
-$$('[data-pick]').forEach(b => b.onclick = () => pickPlace(b.dataset.pick === 'from' ? 'Откуда' : 'Куда', true, v => { S[b.dataset.pick] = v; loadRides() }));
-$('#save-route').onclick = async () => {
-  haptic('medium');
-  try { await api('filters', { method: 'POST', body: { from: S.from, to: S.to, want: S.mode, both: true } }); await loadMe(); renderRoute(); toast('🔔 Пришлю новые поездки по маршруту'); askWrite(true) } catch (e) { toast(e.message) }
+$$('[data-pick]').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.pick;
+  pickPlace(k==='from'?'Откуда':'Куда',false,v=>{
+    S[k]=v;renderRoute();
+    if(k==='from'&&!S.to)$('[data-pick="to"]').click();
+  });
+});
+async function savePair(from,to){
+  if(!complete(from,to))throw Error('Выберите два разных города');
+  await api('filters',{method:'POST',body:{from,to,want:S.mode,both:true}});
+  await loadMe();renderRoute();if(S.tab==='notify')renderNotify();
+  toast('Маршрут сохранён');askWrite(true);
+}
+$('#save-route').onclick=async e=>{
+  const b=e.currentTarget;b.disabled=true;
+  try{await savePair(S.from,S.to)}catch(err){b.disabled=false;toast(err.message)}
 };
 $('#fab').onclick = () => openCompose(S.mode === 'driver' ? 'passenger' : 'driver');
 
@@ -1129,12 +1256,11 @@ function openDetail(it) {
     : `<div class="kv"><span>Откуда взято</span><b>${esc(it.source_label)}</b></div>`)
     + ((it.also || []).length ? `<div class="kv"><span>Тоже написал в</span><b>${it.also.map(esc).join(', ')}</b></div>` : '')
     + (it.badge ? `<div class="kv"><span>Этот номер</span><b>${esc(it.badge.icon + ' ' + it.badge.text)}</b></div>` : '');
-  const text = (it.text || '').trim();
+  const text = cleanAd(it.text);
   $('#o-detail').innerHTML = `
     <div class="hero"><span class="tag ${it.stale ? 'old' : isCar ? 'car' : 'pas'}">${it.stale ? '🕓 Ездит по этому маршруту' : isCar ? '🚗 Свободная машина' : '🙋 Ищет машину'}</span>
       <div class="big">${esc(routeOf(it))}</div><span>${esc(sub)}</span></div>
-    ${it.phone ? `<button class="phonebox" data-act="copy" data-ph="${esc(it.phone)}"><div>${esc(pretty(it.phone))}<small>номер из объявления · нажмите, чтобы скопировать</small></div><span style="font-size:22px">📋</span></button>
-      <div class="acts" style="margin-bottom:8px"><a class="btn y big" data-act="call" data-ph="${esc(it.phone)}">📞 Позвонить</a></div>
+    ${it.phone ? `      <div class="acts" style="margin-bottom:8px"><a class="btn y big" data-act="call" data-ph="${esc(it.phone)}">📞 Позвонить</a></div>
       <div class="acts" style="margin-bottom:12px"><a class="btn v" data-act="viber" data-ph="${esc(it.phone)}">${IC_VB} Viber</a><a class="btn wa" data-act="wa" data-ph="${esc(it.phone)}">${IC_WA} WhatsApp</a><a class="btn tgb" data-act="tgph" data-ph="${esc(it.phone)}">✈️ Telegram</a></div>`
       : (it.msg_link && !it.telegram) ? '<div style="height:12px"></div>' : `<div class="acts" style="margin:12px 0">${groupBtn(it).replace('class="btn', 'class="btn y big')}</div>`}
     ${it.telegram && it.phone ? `<div class="acts" style="margin-bottom:12px"><a class="btn" data-act="tg" data-u="${esc(it.telegram)}">✉️ Написать в Telegram</a></div>` : ''}
@@ -1147,7 +1273,7 @@ function openDetail(it) {
       ${it.ago ? `<div class="kv"><span>Написал</span><b>${esc(it.ago)}</b></div>` : ''}
       <div class="kv"><span>Когда</span><b>${esc(it.when || '—')}</b></div>
     </div>
-    ${text || it.comment ? `<div class="lbl"><span>Текст объявления</span></div><div class="card" style="font-size:13.5px;color:var(--tx2);line-height:1.5;white-space:pre-line">${esc(text || it.comment)}${text && it.comment ? '\n\n💬 ' + esc(it.comment) : ''}</div>` : ''}
+    ${text || it.comment ? `<div class="lbl"><span>Текст объявления</span></div><div class="card" style="font-size:13.5px;color:var(--tx2);line-height:1.5;white-space:pre-line">${esc(text || cleanAd(it.comment))}${text && it.comment ? '\n\n💬 ' + esc(cleanAd(it.comment)) : ''}</div>` : ''}
     <div class="grp" style="margin-top:10px">
       <button class="it" id="d-follow"><div class="ic">🔔</div><div class="t"><b>Присылать такие поездки</b><span>${esc(routeOf(it))}</span></div><div class="sw ${following ? 'on' : ''}"></div></button>
       ${it.own ? `<button class="it" id="d-close"><div class="ic">✕</div><div class="t"><b>Снять объявление</b><span>Уже нашли машину или пассажиров</span></div><span class="arr">›</span></button>`
@@ -1339,30 +1465,36 @@ $('#chat-list').onclick = async e => {
 
 // ---------- оверлеи и кнопка «Назад» ----------
 function openOver(id) {
+  if($('#tour.on'))$('#tour').closeGuide();
   $$('.over').forEach(o => o.classList.toggle('on', o.id === id));
   $('#' + id).scrollTop = 0;
-  S.overlays = S.overlays.filter(x => x !== id); S.overlays.push(id);
+  S.overlays = S.overlays.filter(x => x !== id); S.overlays.push(id);guideSoon(id);
   $('#fabrow').style.display = 'none'; $('#nav').style.display = 'none';
   if (tg) tg.BackButton.show();
 }
 function back() {
+  if($('#tour.on'))return $('#tour').closeGuide();
+  if($('#route-check').open)return $('#route-check').close();
   if ($('#tr-view')) return $('#tr-view').remove();
   if ($('#sheet').classList.contains('on')) return closeSheet();
+  if(!S.overlays.length&&S.tab==='search'&&S.results)return routeHome();
   S.overlays.pop();
   const top = S.overlays[S.overlays.length - 1];
   $$('.over').forEach(o => o.classList.toggle('on', o.id === top));
-  if (!top) { $('#nav').style.display = ''; $('#fabrow').style.display = S.tab === 'search' ? '' : 'none'; if (tg) tg.BackButton.hide() }
+  if (!top) { guideSoon(); $('#nav').style.display = ''; $('#fabrow').style.display = S.tab === 'search' ? '' : 'none'; if (tg) tg.BackButton.hide() }
 }
 if (tg) tg.BackButton.onClick(back);
 
 // ---------- вкладки ----------
 function showTab(t) {
+  if($('#tour.on'))$('#tour').closeGuide();
   S.tab = t;
   while (S.overlays.length) back();
   $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + t));
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $('#fabrow').style.display = t === 'search' ? '' : 'none';
-  if (t === 'my') loadMy();
+  if(t==='search')renderRoute();
+  if (t === 'my') loadMy().then(()=>guideSoon('my'));else guideSoon();
   if (t === 'notify') renderNotify();
   if (t === 'profile') renderProfile();
 }
@@ -1717,7 +1849,7 @@ async function loadMy() {
   try { const r = await api('my'); myItems = r.items; myAutos = r.autos || [] } catch (e) { $('#my-list').innerHTML = `<div class="empty"><b>Не загрузилось</b>${esc(e.message)}</div>`; return }
   if (!myItems.length) {
     $('#my-list').innerHTML = autoRows() + `<div class="empty"><b>Объявлений пока нет</b>${myAutos.length ? 'Авторазмещение выставит заявку само в своё время.' : 'Разместите «Хочу поехать» или «Есть свободная машина» — водители и пассажиры увидят сразу.'}<br><button class="btn y" id="my-new">📢 Разместить</button></div>`;
-    $('#my-new').onclick = () => openCompose('passenger');
+    $('#my-new').onclick = () => openCompose(S.me.role||'passenger');
     return;
   }
   $('#my-list').innerHTML = autoRows() + myItems.map((it, i) => { const a = myAutos.find(x => x.id === it.auto); return `<div class="card" data-i="${i}">
@@ -1726,7 +1858,7 @@ async function loadMy() {
       <button class="autotag" data-auto="${i}">${a ? `🔁 Сам размещаю в ${esc(a.at)}, ${daysText(a.days)} ›` : '🔁 Размещать автоматически ›'}</button>
       <div class="acts"><button class="btn y" data-share="${i}">📤 В группы</button><button class="btn r" data-close="${it.id}">✕ Снять</button></div></div>` }).join('')
     + `<button class="btn y big" id="my-new" style="width:100%;margin-top:6px">📢 Разместить ещё</button>`;
-  $('#my-new').onclick = () => openCompose('passenger');
+  $('#my-new').onclick = () => openCompose(S.me.role||'passenger');
 }
 // Авторазмещение: в какое время и в какие дни выставлять эту заявку заново
 function openAuto(it) {
@@ -1852,10 +1984,20 @@ function openTimeWin(f) {
     } catch (e) { toast(e.message) }
   };
 }
-$('#n-add').onclick = () => pickPlace('Откуда', true, frm => pickPlace('Куда', true, async to => {
-  if (!frm && !to) return toast('Укажите хотя бы один город');
-  try { await api('filters', { method: 'POST', body: { from: frm, to, want: S.mode, both: true } }); await loadMe(); renderNotify(); toast('🔔 Маршрут добавлен'); askWrite(true) } catch (e) { toast(e.message) }
-}));
+$('#n-add').onclick=()=>pickPlace('Откуда',false,from=>{
+  const destination=()=>pickPlace('Куда',false,to=>{
+    if(!complete(from,to)){toast('Выберите другой город');return destination()}
+    const dlg=$('#route-check'),save=dlg.querySelector('.primary');
+    dlg.querySelector('p').textContent=from+' ↔ '+to+' · туда и обратно';
+    dlg.querySelector('.cancel').onclick=()=>dlg.close();
+    save.onclick=async()=>{
+      save.disabled=true;
+      try{await savePair(from,to);dlg.close()}catch(e){toast(e.message)}finally{save.disabled=false}
+    };
+    dlg.showModal();
+  });
+  destination();
+});
 
 // ---------- профиль ----------
 function renderProfile() {
@@ -1870,9 +2012,13 @@ function renderProfile() {
   const ab = $('#p-admin-btn'); if (ab) ab.onclick = openAdmin;
 }
 $$('[data-role]').forEach(b => b.onclick = async () => {
-  haptic(); S.me.role = b.dataset.role; renderProfile();
-  S.mode = b.dataset.role === 'driver' ? 'passenger' : 'driver';
-  try { await api('role', { method: 'POST', body: { role: b.dataset.role } }); await loadMe(); renderProfile() } catch (e) { toast(e.message) }
+  haptic();
+  try{
+    const role=b.dataset.role;
+    await api('role',{method:'POST',body:{role}});
+    S.me.role=role;store.set(userKey('role'),role);
+    S.mode=role==='driver'?'passenger':'driver';routeHome();renderProfile();
+  }catch(e){toast(e.message)}
 });
 
 // ---------- мои данные для заявок ----------
@@ -1915,7 +2061,7 @@ $('#p-reset').onclick = () => {
   const go = async () => {
     try { await api('reset', { method: 'POST' }) } catch (e) { return toast(e.message) }
     ['mode', 'from', 'to', 'phone'].forEach(k => { try { localStorage.removeItem('pp_' + k) } catch {} });
-    S.from = ''; S.to = ''; S.day = 'all'; S.mode = S.me.role === 'driver' ? 'passenger' : 'driver';
+    S.results=false;store.set(userKey('routes'),[]); S.from = ''; S.to = ''; S.day = 'all'; S.mode = S.me.role === 'driver' ? 'passenger' : 'driver';
     await loadMe(); renderProfile(); haptic('heavy'); toast('Всё сброшено'); showTab('search'); loadRides();
   };
   if (tg && tg.showConfirm) tg.showConfirm('Сбросить всё? Маршруты уведомлений удалятся.', ok => ok && go()); else go();
@@ -2081,28 +2227,49 @@ async function openSources() {
 
 // ---------- обучение: палец показывает, что где ----------
 // Один раз при первом входе; потом — «👤 Профиль → Как пользоваться».
-function tourSteps() {
-  const pas = S.mode === 'driver';   // открыт список свободных машин — значит, человек пассажир
-  const firstCard = $('#list .card:not(.stale)') || $('#list .card');
-  return [
-    { el: $('#seg-mode'), t: '👋 Кто вы сегодня?', p: '«🙋 Ищу машину» — если вы пассажир. «🚗 Ищу пассажиров» — если вы водитель и едете с местами.' },
-    { el: $('[data-pick="from"]').parentElement, t: '🛣 Откуда и куда', p: 'Нажмите и выберите город. Покажу все поездки по маршруту, даже из соседних сёл. ⇅ — поменять местами.' },
-    { el: $('#days'), t: '📅 День поездки', p: 'Сегодня, завтра или любой день. Цифра — сколько поездок в этот день.' },
-    firstCard && { el: firstCard, tap: firstCard.querySelector('[data-act="call"]') || firstCard.querySelector('.more'), t: pas ? '🚗 Свободная машина' : '🙋 Человек ищет машину', p: 'Справа — время выезда. Жмите «📞 Позвонить» и договаривайтесь напрямую. «Подробнее» — весь текст и откуда взято. «⚠️ Не так?» — если не отвечает или ошибка.' },
-    { el: $('#save-route'), t: '⭐ Сохраните маршрут', p: 'Бот сам пришлёт новую поездку в Telegram, как только она появится. Не нужно сидеть и обновлять.', skipIf: () => getComputedStyle($('#save-route')).visibility === 'hidden' },
-    { el: $('#fab'), t: '📢 Не нашли?', p: pas ? 'Разместите заявку «Хочу поехать» — её увидят водители, и она уйдёт в группы.' : 'Разместите «Есть свободная машина» — её увидят пассажиры, и она уйдёт в группы.' },
-    { el: $('#chat-btn'), t: '💬 Общий чат', p: 'Вопросы, пожелания, «кто едет вечером?» — пишите сюда, отвечу.' },
-    { el: $('#nav [data-tab="notify"]'), t: '🔔 Уведомления', p: 'Здесь настраивается, какие заявки и в какое время бот присылает вам в Telegram. Покажу →' },
-    { tab: 'notify', el: $('#n-routes'), tap: $('#n-add'), t: '🛣 Ваши маршруты', p: pas ? '«＋ Добавить» — откуда и куда. Пришлю свободные машины по этому маршруту, как только появятся. «🕐 любое время» под маршрутом — нажмите, чтобы получать только поездки с выездом, например, 17–21.' : '«＋ Добавить» — откуда и куда. Пришлю людей, которые ищут машину по этому маршруту, как только напишут. «🕐 любое время» под маршрутом — нажмите, чтобы получать только поездки с выездом, например, 17–21.' },
-    { tab: 'notify', el: $('#n-now').parentElement, tap: $('#n-win'), t: '🕐 Когда присылать', p: '«Сразу» — каждая новая заявка. «Только в своё время» — например, утром 6–9 и вечером 17–21: часы ставите сами, каждое окно включается галочкой. Что придёт ночью — одной сводкой утром.' },
-    { tab: 'notify', el: $('#nav [data-tab="profile"]'), t: '👤 Профиль', p: 'Имя и телефон один раз — и заявки заполняются сами. Здесь же эта подсказка, если захотите посмотреть снова.' },
-  ].filter(s => s && s.el && !(s.skipIf && s.skipIf()));
+function guidePage(){
+  if(S.overlays.length)return S.overlays.at(-1);
+  return S.tab==='search'&&S.results?'results':S.tab;
 }
-function startTour() {
-  if (S.tab !== 'search') showTab('search');
-  while (S.overlays.length) back();
-  const steps = tourSteps();
-  if (!steps.length) return;
+let guideTimer;
+function guideSoon(page=guidePage()){
+  if(page!==guidePage())return;
+  clearTimeout(guideTimer);
+  guideTimer=setTimeout(()=>{
+    if(page===guidePage()&&!$('#sheet.on,#role-sheet.on,#tour.on,dialog[open]')&&!store.get(userKey('guide_'+page),0))startTour();
+  },240);
+}
+function tourSteps(page){
+  const car=S.mode==='driver';
+  const guides={
+    search:[['[data-pick="from"]','Откуда выезжаете?','Выберите город отправления. Следом откроется выбор пункта назначения.'],
+      ['#days','Когда едем?','Оставьте все дни или выберите дату в календаре.'],
+      ['#find-trip',car?'Найти поездку':'Найти пассажиров','Укажите оба города и нажмите эту кнопку, чтобы увидеть подходящие объявления.']],
+    results:[['#edit-search','Изменить маршрут','Нажмите на маршрут, чтобы поменять города.'],
+      ['#list .ad-copy','Текст объявления','Нажмите на текст, чтобы прочитать его целиком. Повторное нажатие свернёт текст.'],
+      ['#list .more','Подробнее','Откройте карточку, чтобы посмотреть условия и способы связи.'],
+      ['#save-route','Сохранить маршрут','Получайте уведомления о новых поездках. Время можно выбрать в разделе «Уведомления».'],
+      ['#fab','Создать объявление','Опубликуйте своё предложение или просьбу о поездке.']],
+    my:[['#v-my .hdr','Мои объявления','Здесь можно проверить свои публикации, повторить поездку или снять объявление.'],
+      ['#my-new','Новое объявление','Заполните маршрут, дату и контакты. Перед публикацией можно проверить текст.']],
+    notify:[['#n-add','Добавить маршрут','Выберите «Откуда», затем «Куда». Проверьте направление и нажмите «Сохранить».'],
+      ['#n-active','Уведомления','Здесь можно временно отключить все уведомления, сохранив маршруты.'],
+      ['#n-routes .tw','Когда присылать?','У каждого маршрута можно выбрать свои часы уведомлений.']],
+    profile:[['#v-profile [data-role]','Ваша роль','Выберите пассажира или водителя. От этого зависит, кого вы увидите в поиске.'],
+      ['#pf-name','Данные для объявлений','Укажите имя и контакты один раз, чтобы они подставлялись в новые объявления.'],
+      ['#pf-save','Сохранить данные','Нажмите после изменения профиля.']],
+    'o-compose':[['#c-kind','Что вы публикуете?','Проверьте, ищете вы машину или предлагаете места.'],
+      ['#c-days','Когда выезжаете?','Выберите дату поездки и при желании укажите время.'],
+      ['#c-publish','Публикация','Проверьте текст и контакты. Нажмите, когда будете готовы разместить объявление.']],
+    'o-detail':[['#o-detail .hero','Объявление','Проверьте направление и время поездки. Ниже находятся контакты и полный текст.']],
+    'o-share':[['#sh-copy','Для групп','Скопируйте готовый текст и отправьте его в выбранную группу.']]
+  };
+  return (guides[page]||[]).map(([selector,t,p])=>({el:$(selector),t,p})).filter(x=>x.el?.getClientRects().length);
+}
+function startTour(){
+  const page=guidePage(),steps=tourSteps(page);
+  if(!steps.length)return;
+  const view=$('.over.on')||$('.view.on'),scroll=view.scrollTop;
   let box = $('#tour');
   if (!box) {
     box = document.createElement('div'); box.id = 'tour';
@@ -2110,10 +2277,14 @@ function startTour() {
     document.body.appendChild(box);
   }
   let i = 0;
-  const end = () => { box.classList.remove('on'); store.set('tour_done', 1); track('tour_end', { step: i, of: steps.length }); if (S.tab !== 'search') showTab('search') };
+  const end=()=>{
+    box.classList.remove('on');store.set(userKey('guide_'+page),1);view.scrollTop=scroll;
+    track('tour_end',{page,step:i,of:steps.length});
+  };
+  box.closeGuide=end;
   const show = () => {
     const s = steps[i];
-    if ((s.tab || 'search') !== S.tab) showTab(s.tab || 'search');
+    if(guidePage()!==page)return end();
     s.el.scrollIntoView({ block: 'center', behavior: 'auto' });   // мгновенно: иначе замер раньше конца прокрутки
     requestAnimationFrame(() => {
       const r = s.el.getBoundingClientRect(), pad = 6, H = innerHeight;
@@ -2136,7 +2307,10 @@ function startTour() {
   box.onclick = () => { if (++i >= steps.length) end(); else show() };   // тап в любом месте — дальше
   box.classList.add('on'); track('tour_start'); show();
 }
-$('#p-tour').onclick = () => { haptic(); startTour() };
+$('#p-tour').onclick=()=>{
+  for(const page of ['search','results','notify','profile','my','o-compose','o-detail','o-share'])store.set(userKey('guide_'+page),0);
+  startTour();
+};
 
 // ---------- старт ----------
 async function loadMe() { S.me = await api('me'); $('#hdr-admin').style.display = $('#hdr-lang').style.display = S.me.is_admin ? '' : 'none' }
@@ -2159,9 +2333,12 @@ function askWrite(force) {
 function askRole(then) {
   const sh = $('#role-sheet'); sh.classList.add('on');
   $$('[data-first-role]').forEach(b => b.onclick = async () => {
-    haptic('heavy'); const role = b.dataset.firstRole; sh.classList.toggle('on', false); store.set('role_chosen', 1);
-    S.me.role = role; S.mode = role === 'driver' ? 'passenger' : 'driver'; loadRides(); renderProfile();
-    try { await api('role', { method: 'POST', body: { role } }) } catch (e) { toast(e.message) }
+    haptic('heavy');const role=b.dataset.firstRole;
+    if(sh.dataset.busy)return;
+    sh.dataset.busy='1';
+    try{await api('role',{method:'POST',body:{role}})}catch(e){toast(e.message);return}finally{delete sh.dataset.busy}
+    store.set(userKey('role'),role);sh.classList.remove('on');
+    S.me.role=role;S.mode=role==='driver'?'passenger':'driver';routeHome();renderProfile();
     if (then) setTimeout(then, 500);
   });
 }
@@ -3292,7 +3469,7 @@ $('#o-tr').onchange = async e => {
   try {
     const [me, places] = await Promise.all([api('me'), api('places')]);
     S.me = me; S.places = places; $('#hdr-admin').style.display = $('#hdr-lang').style.display = me.is_admin ? '' : 'none';
-    if (!store.get('mode', null)) S.mode = me.role === 'driver' ? 'passenger' : 'driver';
+    S.from=''; S.to=''; S.mode = me.role === 'driver' ? 'passenger' : 'driver';
   } catch (e) { $('#list').innerHTML = `<div class="empty"><b>Не удалось войти</b>${esc(e.message)}</div>`; return }
   loadRides();
   loadChat(); setInterval(() => { if (document.visibilityState === 'visible' && !S.overlays.includes('o-chat')) loadChat() }, 60000);   // красная точка на 💬
@@ -3308,9 +3485,8 @@ $('#o-tr').onchange = async e => {
     if (u.get('t')) trTrip(+u.get('t')); else if (u.get('r')) trOfferForm(+u.get('r'));
   }   // кнопки из уведомлений о бронях
   else if (new URLSearchParams(location.search).get('v') === 'post') openCompose(S.mode === 'driver' ? 'passenger' : 'driver');   // «📢 Хочу поехать» из бота
-  else if (!store.get('tour_done', 0) && !store.get('role_chosen', 0)) setTimeout(() => askRole(() => { if (!S.overlays.length && S.tab === 'search') startTour() }), 600);   // первый вход — «Кто вы?», потом обучение
-  else if (!store.get('tour_done', 0)) setTimeout(() => { if (!S.overlays.length && S.tab === 'search') startTour() }, 1500);
-  else setTimeout(() => askWrite(false), 4000);
+  else if(!['driver','passenger'].includes(S.me.role))askRole(guideSoon);
+  else {store.set(userKey('role'),S.me.role);guideSoon()}
 })();
 </script>
 </body>
