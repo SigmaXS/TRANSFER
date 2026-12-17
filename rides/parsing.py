@@ -60,7 +60,7 @@ _WHEN_WORDS = {normalize(k): v for k, v in _WHEN_WORDS.items()}
 
 # «20:30», «20.30», «20,30», «в 23:00.» (точка в конце предложения не мешает)
 _TIME_RE = re.compile(r"(?<![\d.,])([01]?\d|2[0-3])[:.,]([0-5]\d)(?!\d)(?![.,]\d)")
-_PRICE_AFTER_RE = re.compile(r"\s*(?:лей|lei|руб|р\b|грн|€|\$|евро|euro)")
+_PRICE_AFTER_RE = re.compile(r"\s*(?:ле[ий]|lei|руб|р\b|грн|€|\$|евро|euro)")
 # «7 утра», «9 вечера» без предлога
 _BARE_HOUR_RE = re.compile(r"(?<![\d:.,])(\d{1,2})\s*(утра|вечера|дня|ночи)\b")
 # «чтобы к 9 быть на Ботанике» — время прибытия: выезд примерно на час раньше
@@ -244,21 +244,21 @@ def _when(norm: str, p: Parsed):
         if sep == ",":
             continue
         rng = re.match(r"\s*[-–—]\s*\d{1,2}[:.]\d{2}", norm[m.end():]) or re.search(r"\d[:.]\d{2}\s*[-–—]\s*$", norm[:m.start()])
-        if sep == ":" or rng or (before and before[0] in {"в", "la", "к", "ora", "примерно", "около", "после", "с", "до",
+        if sep == ":" or (sep == "." and m.group(2) == "00") or rng or (before and before[0] in {"в", "la", "к", "ora", "примерно", "около", "после", "с", "до",
                                                           "от", "о", "выезд", "выезжаю", "отправление"}):
             p.time = f"{int(m.group(1))}:{m.group(2)}"
             break
     if not p.time:
         # «с 8-9», «с 17 до 18», «между 7-8» — берём начало
         m = re.search(r"(?:\bс|\bот|\bмежду|\bc)\s+(\d{1,2})\s*(?:-|–|—|до)\s*(\d{1,2})(?![\d:.])"
-                      r"(?!\s*(?:чел|человек|мест|пассаж|лей|lei|€|евро))", norm)
+                      r"(?!\s*(?:чел|человек|мест|пассаж|ле[ий]|lei|€|евро))", norm)
         if m and 5 <= int(m.group(1)) <= 23 and 0 < int(m.group(2)) - int(m.group(1)) <= 3:
             p.time = f"{int(m.group(1))}:00"
     if not p.time:
         for m in _TIME_WORD_RE.finditer(norm):
             hour, suffix = int(m.group(1)), m.group(2) or ""
             after = norm[m.end():m.end() + 12] if not suffix else ""
-            if not suffix and re.match(r"\s*(?:чел|человек|мест|пассаж|pers|loc|лей|lei|€|\$|евро)", after):
+            if not suffix and re.match(r"\s*(?:чел|человек|мест|пассаж|pers|loc|ле[ий]|lei|€|\$|евро)", after):
                 continue  # «на 2 человека», «в 3 места» — это не время
             if hour > 23:
                 continue
@@ -365,9 +365,34 @@ def _ua_to_ru(norm: str) -> str:
     return norm
 
 
+_KEYCAP_RUN = re.compile(r"(?:[0-9]\ufe0f?\u20e3[ \t]*){2,}")
+_SPLIT_CLOCK = re.compile(r"(?<![\d.,])([01]?\d|2[0-3])[ \t]*([:.,])[ \t]*([0-5]\d)(?![\d.,]\d|\d)")
+
+
+def numeric_text(text: str) -> str:
+    """Unpack decorative digits without changing the stored original or joining lines."""
+    def keycaps(m):
+        digits = "".join(c for c in m[0] if c.isdigit())
+        tail = m[0][len(m[0].rstrip()):]
+        if len(digits) == 4:
+            head, rest = digits[:2], digits[2:]
+            context = text[:m.start()].rstrip().lower()
+            clock = re.search(r"(?:\b(?:в|к|около|после|выезд|la|ora)|[⏰🕐])$", context)
+            if int(head) < 24 and int(rest) < 60 and (clock or int(rest) not in range(1, 13)):
+                return head + ":" + rest + tail
+            if 1 <= int(head) <= 31 and 1 <= int(rest) <= 12:
+                return head + "." + rest + tail
+        return digits + tail
+
+    text = text.replace("🔟", "10").replace("：", ":")
+    text = _KEYCAP_RUN.sub(keycaps, text)
+    text = re.sub(r"(?<=\d)\ufe0f?\u20e3", "", text)
+    return _SPLIT_CLOCK.sub(r"\1\2\3", text)
+
+
 def parse_message(text: str) -> Parsed:
     from .group_quality import route_text
-    norm = normalize(route_text(text))
+    norm = normalize(numeric_text(route_text(text)))
     if _UA_HINT.search(text):
         norm = _ua_to_ru(norm)
     p = Parsed(text=text)

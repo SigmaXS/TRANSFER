@@ -463,6 +463,13 @@ class RidesDB:
             " ORDER BY is_ad, trip_at, ts DESC LIMIT $3", kind, time.time(), limit)
         return [dict(r) for r in rows]
 
+    async def search_posts(self, kind: str, midnight: float) -> list[dict]:
+        """Include earlier departures today, even after the contact window closed."""
+        rows = await self.pool.fetch(
+            "SELECT * FROM ride_posts WHERE active AND kind=$1 AND trip_at >= $2"
+            " AND expires_at > trip_at ORDER BY trip_at, ts DESC", kind, midnight)
+        return [dict(r) for r in rows]
+
     async def my_posts(self, user_id: int) -> list[dict]:
         rows = await self.pool.fetch(
             "SELECT * FROM ride_posts WHERE active AND source='bot' AND author_id=$1"

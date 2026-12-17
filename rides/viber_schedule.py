@@ -4,7 +4,7 @@ import re
 from dataclasses import replace
 from datetime import date
 
-from .parsing import DRIVER, parse_message
+from .parsing import DRIVER, numeric_text, parse_message
 from .places import find_places
 from .group_phone import group_phone
 
@@ -13,7 +13,7 @@ _TIME = re.compile(r"выезд\s+(?:примерно\s+)?(?:в\s+)?([01]?\d|2[0
 
 
 def blocks(text):
-    clean = re.sub(r"[\ufe0f\u20e3\u2066-\u2069]", "", text)
+    clean = numeric_text(re.sub(r"[\u2066-\u2069]", "", text))
     lines = [l.strip() for l in clean.splitlines() if l.strip()]
     for i, line in enumerate(lines):
         clock = _TIME.search(line)

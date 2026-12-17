@@ -20,8 +20,10 @@ from aiohttp import web
 from .api import _item, _phone, _spec
 from .carrier import is_carrier
 from .db import DRIVER_ROLE, PASSENGER_ROLE, RidesDB, parse_windows
-from .filters import ROUTE, Filter, feed_key, matches, merge_duplicates, rank
+from .filters import ROUTE, Filter, matches, rank
+from .search_feed import prepare_feed, sort_key, phone_key
 from .parsing import DRIVER, PASSENGER, parse_message
+from .group_quality import group_noise
 from .places import COORDS, PLACES, POPULAR, REGION_PLACES, RO_NAMES, resolve_place
 from .group_phone import imported_post
 from .posts import format_post, post_from_bot, post_to_parsed, viber_links
@@ -68,20 +70,6 @@ def check_init_data(init_data: str) -> dict | None:
     except ValueError:
         return None
 
-
-def _day_ok(p: dict, day: str) -> bool:
-    if day in ("", "all"):
-        return True
-    trip = datetime.fromtimestamp(p["trip_at"], TZ).date()
-    today = datetime.now(TZ).date()
-    if day == "today":
-        return trip <= today
-    if day == "tomorrow":
-        return trip == today + timedelta(days=1)
-    try:
-        return trip.isoformat() == day
-    except ValueError:
-        return True
 
 
 def _tg_links(p: dict) -> dict:
@@ -133,9 +121,35 @@ def _badge(p: dict) -> dict | None:
     return {"icon": "⭐", "text": f"часто ездит · {n} поездок за месяц", "kind": "star"}
 
 
+def _repair_clock(p: dict) -> dict:
+    """Recover missed clock digits from already imported posts without rewriting the DB."""
+    text = p.get("text") or ""
+    if (p.get("source") != "group" or p.get("edited") or not p.get("ts")
+            or not re.search(r"\u20e3|\d[ \t]+[:.,]|[:.,][ \t]+\d{2}", text)
+            or text.count("выезд") > 1):
+        return p
+    from .viber_schedule import blocks
+    if any(blocks(text)):
+        return p
+    parsed = parse_message(text)
+    if not parsed.time:
+        return p
+    posted = datetime.fromtimestamp(p["ts"], TZ)
+    trip, expires, timed = trip_window(parsed.when, parsed.date, parsed.time, posted,
+                                       parsed.in_min, parsed.date_to, parsed.part)
+    return {**p, "trip_at": trip, "expires_at": expires, "has_time": timed, "_clock_checked": True}
+
+
 def _card(p: dict, stale: bool = False) -> dict:
+    if not p.get("_clock_checked"):
+        p = _repair_clock(p)
     it = _item(p)
     it["badge"] = _badge(p)
+    if p.get("ts") and not p.get("has_time") and it["when"] == "сейчас" and not stale:
+        posted = datetime.fromtimestamp(p["ts"], TZ)
+        day = "сегодня" if posted.date() == datetime.now(TZ).date() else posted.strftime("%d.%m")
+        label = "получено" if (p.get("chat") or "").startswith("Viber ·") else "написано"
+        it["when"] = f"{label} {day} в {posted:%H:%M}"
     it.update(_tg_links(p))
     it.update({
         "id": p.get("id"),
@@ -436,41 +450,43 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
         f = Filter(ROUTE, frm, to, both_ways=True) if (frm or to) else None
         day = q.get("day", "all")
         await refresh_freq(db)
-        base = [p for p in await db.live_posts(kind, limit=500)
+        clock = datetime.now(TZ)
+        midnight = clock.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        base = [p for p in await db.search_posts(kind, midnight)
                 if not is_carrier(p) and (f is None or matches(f, post_to_parsed(p)))]
         if f is not None and f.from_place and f.to_place:
             # Обратное направление в списке не показываем — и в счётчиках чипов не считаем,
             # иначе «Все дни 11», а в списке 2
             base = [p for p in base if rank(f, post_to_parsed(p)) not in (2, 3)]
-        base = merge_duplicates(base, _phone)   # одна и та же заявка в разных группах — одна карточка
-        # Сколько поездок в каждый день — для чипов «Сегодня 12 · Завтра 31»
-        today = datetime.now(TZ).date()
-        counts = {"all": len(base)}
+        base = [_repair_clock(p) for p in base
+                if not ((p.get("chat") or "").startswith("Viber ·") and group_noise(p.get("text"), viber=True))]
+        base = prepare_feed(base, clock, _phone)
+        counts = {"all": 0}
+        posts = []
         for p in base:
-            d = datetime.fromtimestamp(p["trip_at"], TZ).date()
-            key = "today" if d <= today else "tomorrow" if d == today + timedelta(days=1) else d.isoformat()
-            counts[key] = counts.get(key, 0) + 1
-        posts = [p for p in base if _day_ok(p, day)]
-        now = time.time()
-        for p in posts:   # без телефона, @имени и ссылки — связаться можно только в группе: ниже в списке
-            p["_nocontact"] = not (_phone(p) or p.get("author_username") or p.get("link")
-                                   or (p.get("source") == "bot" and p.get("author_id")))
-        posts.sort(key=lambda p: feed_key(p, rank(f, post_to_parsed(p)) if f is not None else 0, now))
+            key = p["_day"]
+            if p["_section"] in ("upcoming", "future"):
+                counts[key] = counts.get(key, 0) + 1
+                counts["all"] += 1
+            if day in ("all", key, datetime.fromtimestamp(p["trip_at"], TZ).date().isoformat()):
+                posts.append(p)
+        posts.sort(key=sort_key)
         items = [_card(p) for p in posts]
         for it, p in zip(items, posts):
+            it.update(section=p["_section"], day_key=p["_day"])
             it["own"] = p.get("author_id") == user["id"]
         # Прошедшие объявления тех, кто ездит здесь часто (5+ поездок за месяц с одного номера) —
         # отдельным свёрнутым блоком «Сейчас не едут, но часто ездят»
         if f is not None and f.from_place and f.to_place and day in ("all", "today"):
-            seen = {it.get("phone") for it in items if it.get("phone")}
+            seen = {phone_key(it.get("phone")) for it in items if it.get("phone")}
             added = 0
             for p in await db.recent_posts(kind):
-                if is_carrier(p) or rank(f, post_to_parsed(p)) > 1:
+                if p["trip_at"] >= midnight or is_carrier(p) or rank(f, post_to_parsed(p)) > 1:
                     continue
                 ph = _phone(p)
-                if not ph or ph in seen or _freq["all"].get(_phone_key(ph) or "", 0) < OFTEN_TRIPS:
+                if not ph or phone_key(ph) in seen or _freq["all"].get(_phone_key(ph) or "", 0) < OFTEN_TRIPS:
                     continue
-                seen.add(ph)
+                seen.add(phone_key(ph))
                 it = _card(p, stale=True)
                 it["last"] = trip_label(p["trip_at"], p["has_time"], p.get("when_label"))
                 it["trips"] = _freq["all"].get(_phone_key(ph) or "", 0)
@@ -478,9 +494,18 @@ def make_webapp(app: web.Application, db: RidesDB, notifier) -> None:
                 added += 1
                 if added >= 8:
                     break
-        await log(user["id"], "search", {"mode": kind, "from": frm or "", "to": to or "", "day": day,
-                                          "found": sum(1 for it in items if not it["stale"])})
-        return web.json_response({"total": len(items), "items": items[:80], "from": frm, "to": to, "counts": counts})
+        found = sum(it.get("section") in ("upcoming", "future") for it in items)
+        if not q.get("refresh"):
+            await log(user["id"], "search", {"mode": kind, "from": frm or "", "to": to or "", "day": day,
+                                              "found": found})
+        change = min(clock.timestamp() + 300,
+                     (clock.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)).timestamp())
+        for p in posts:
+            if p["_section"] == "upcoming":
+                end = (p["trip_at"] // 60 + 1) * 60 if p["has_time"] else p["ts"] + 1800
+                change = min(change, end, p["expires_at"])
+        return web.json_response({"total": found, "items": items, "from": frm, "to": to, "counts": counts,
+                                  "refresh_in": max(1, change - clock.timestamp())})
 
     async def one(request):
         await auth(request)

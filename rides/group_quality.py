@@ -25,6 +25,15 @@ def group_noise(text, *, viber=False):
     clean = route_text(text or "").strip()
     if not clean:
         return True
+    if viber:
+        lines = [line.strip() for line in clean.splitlines() if line.strip()]
+        # Fragmented OCR column with a dangling departure label and no second city.
+        if (len(lines) >= 7 and len(find_places(clean)) < 2
+                and sum(len(line.split()) <= 2 for line in lines) >= len(lines) - 1
+                and re.search(r"(?im)^выезд\s+в[ \t]*$", clean)
+                and not re.search(r"\d{1,2}\s*:\s*\d{2}", clean)
+                and not group_phone(clean)):
+            return True
     if _RIDE_HINT.search(clean):
         return False
     if _SERVICE.search(clean):

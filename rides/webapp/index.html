@@ -729,6 +729,36 @@ a{color:inherit;text-decoration:none}
 #chat-btn{width:100%;margin-top:14px}
 #chat-btn:not(.new) i{display:none}
 #tour .bub{max-height:55vh;overflow:auto}
+
+@media (prefers-reduced-motion:no-preference){
+  @keyframes ridesAppear{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+  @keyframes ridesLight{from{background-position:100% 50%}to{background-position:0 50%}}
+  @keyframes ridesReveal{from{opacity:.65}to{opacity:1}}
+  #v-search.on #landscape{animation:ridesReveal .38s ease-out}
+  #v-search.on .route,#v-search.results #edit-search,#v-search .ad-copy[aria-expanded=true],
+  #v-search #list>.card:nth-child(-n+5),#route-check[open]{animation:ridesAppear .23s ease-out backwards}
+  #v-search #list>.card:nth-child(2){animation-delay:45ms}
+  #v-search #list>.card:nth-child(3){animation-delay:90ms}
+  #v-search #list>.card:nth-child(n+4):nth-child(-n+5){animation-delay:130ms}
+  #v-search.on .primary{background:linear-gradient(108deg,#ffcf35 30%,#ffdf75 49%,#ffc40f 66%);background-size:250% 100%;animation:ridesLight .88s .18s ease-out backwards;box-shadow:0 5px 17px #ffbe091a}
+  #v-search button,#nav [data-tab] i{transition:transform .16s ease-out,background-color .18s,color .18s,box-shadow .18s}
+  #v-search button:active:not(.swap){transform:scale(.98)}
+  #nav [data-tab].on i{transform:translateY(-2px);filter:drop-shadow(0 2px 6px #ffc40045)}
+  #v-search .rf:active{background:#27557e55;border-radius:12px}
+}
+#v-search button:focus-visible,#nav button:focus-visible{outline:2px solid #ffce25;outline-offset:2px}
+
+.feed-day,.feed-fold summary{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.feed-day{margin:16px 0 8px}
+.feed-day:after{content:'';height:1px;flex:1;background:var(--line)}
+.feed-day small,.feed-fold small{font-size:12px;color:var(--mut);font-weight:500}
+.feed-fold{margin:9px 0}
+.feed-fold summary{cursor:pointer;list-style:none;border:1px solid var(--line);background:var(--sur);border-radius:14px;padding:13px;color:var(--tx2)}
+.feed-fold summary::-webkit-details-marker{display:none}
+.feed-fold summary small{margin-left:auto}
+.feed-fold summary:after{content:'';width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin:0 3px 4px}
+.feed-fold[open] summary:after{transform:rotate(225deg);margin:4px 3px 0}
+.feed-fold p{font-size:13px;color:var(--mut);margin:10px 4px}
 </style>
 </head>
 <body>
@@ -1095,17 +1125,17 @@ function mainRideIcon(name){
 }
 $$('#nav [data-tab]').forEach(b=>b.querySelector('i').innerHTML=mainRideIcon(b.dataset.tab));
 function cleanAd(value){
-  return String(value||'').replace(/(?:\+?(?:373|380?|40)[ \t.-]*)?(?:\(?0?\d{2,3}\)?[ \t.-]*)\d(?:[ \t-]*\d){5,7}(?!\d)/g,'').replace(/\n{3,}/g,'\n\n').trim();
+  return String(value||'').replace(/(?:\+?(?:373|380?|40)[ \t.-]*)?(?:\(?0?\d{2,3}\)?[ \t.-]*)\d(?:[ \t-]*\d){5,7}(?!\d)/g,'').replace(/^[ \t]*\+[ \t]*$/gm,'').replace(/\n{3,}/g,'\n\n').trim();
 }
 function cardHtml(it,i){
   const text=cleanAd(it.text||it.comment);
   const car=it.kind==='driver', count=car?it.seats:it.people;
   const source=/viber/i.test(it.source_label||it.source)?'Viber':it.telegram||it.msg_link||it.group_link?'Telegram':it.source_label;
-  const meta=[cleanAd(who(it)),count&&(car?count+' '+plural(count,'место','места','мест'):count+' чел.'),source].filter(Boolean).map(esc).join(' · ');
+  const meta=[cleanAd(who(it)),count&&(car?count+' '+plural(count,'место','места','мест'):count+' чел.'),source,it.stale?'':it.ago].filter(Boolean).map(esc).join(' · ');
   const call=it.phone?`<button class="btn" data-act="call" data-ph="${esc(it.phone)}">${mainRideIcon('call')}Позвонить</button>`:'';
   const write=it.telegram||it.msg_link?groupBtn(it).replace(/>[^<]*<\/a>/,'>'+mainRideIcon('send')+'Написать</a>'):
     it.phone?`<button class="btn" data-act="${source==='Viber'?'viber':'wa'}" data-ph="${esc(it.phone)}">${mainRideIcon('send')}Написать</button>`:groupBtn(it);
-  const tag=it.own||it.stale||it.parcel?cardTag(it):`<strong>${mainRideIcon(car?'car':'profile')}${car?'Свободная машина':'Ищет машину'}</strong>`;
+  const tag=feedNotice(it)?`<span class="tag old">${feedNotice(it)}</span>`:it.own||it.stale||it.parcel?cardTag(it):`<strong>${mainRideIcon(car?'car':'profile')}${car?'Свободная машина':'Ищет машину'}</strong>`;
   return `<article class="card${it.stale?' stale':''}" data-i="${i}">
     <div class="ct">${tag}${cardTime(it)}</div>
     <div class="rt">${esc(routeOf(it))}</div>${meta?`<div class="meta">${meta}</div>`:''}
@@ -1152,7 +1182,30 @@ function reportPost(it, onHidden) {
 // ---------- поиск ----------
 const userKey=k=>'main2_'+(S.me?.id||'guest')+'_'+k;
 const complete=(a,b)=>!!(a?.trim()&&b?.trim()&&norm(a)!==norm(b));
-const recentRoutes=()=>store.get(userKey('routes'),[]);
+function validRoute(pair){
+  return Array.isArray(pair)&&pair.length===2&&pair.every(city=>typeof city==='string'&&city.trim())&&complete(...pair);
+}
+function recentRoutes(){
+  const list=store.get(userKey('routes'),[]);
+  return Array.isArray(list)?list.filter(validRoute).slice(0,2):[];
+}
+function rememberRoute(){
+  const pair=[S.from,S.to];
+  if(S.me?.id&&validRoute(pair))store.set(userKey('lastRoute'),pair);
+}
+function restoreRoute(){
+  const pair=store.get(userKey('lastRoute'),null);
+  const saved=(S.me.filters||[]).find(f=>f.kind==='route'&&f.enabled&&validRoute([f.from,f.to]));
+  [S.from,S.to]=validRoute(pair)?pair:recentRoutes()[0]||(saved?[saved.from,saved.to]:['','']);
+  S.results=false;
+}
+function animateRouteChange(swapped){
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(swapped)$('#swap').animate?.([{rotate:'0deg'},{rotate:'180deg'}],{duration:260,easing:'ease-out'});
+  for(const el of [$('#s-from'),$('#s-to')]){
+    el.animate?.([{opacity:.35,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'ease-out'});
+  }
+}
 function renderRoute(){
   const page=$('#v-search');
   page.classList.toggle('results',!!S.results);
@@ -1174,6 +1227,7 @@ function runSearch(){
   if(!S.from)return $('[data-pick="from"]').click();
   if(!S.to)return $('[data-pick="to"]').click();
   if(!complete(S.from,S.to))return toast('Выберите разные города');
+  rememberRoute();
   store.set(userKey('routes'),[[S.from,S.to],...recentRoutes().filter(([a,b])=>a!==S.from||b!==S.to)].slice(0,2));
   S.results=true; $('#v-search').scrollTop=0; loadRides();
 }
@@ -1183,56 +1237,96 @@ $('#recent').onclick=e=>{
 };
 $('#find-trip').onclick=runSearch;
 $('#edit-search').onclick=routeHome;
+function feedNotice(it){
+  return it.section==='past'?'Время прошло':it.section==='uncertain'?'Уточните выезд':'';
+}
+function feedSections(items){
+  const groups=new Map();
+  items.forEach((it,i)=>{
+    const key=it.stale?'regular':it.section==='future'?it.day:it.section||'upcoming';
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(i);
+  });
+  const folds={
+    uncertain:['Возможно, ещё сегодня','Точного времени нет. Уточните у автора, актуально ли объявление.'],
+    past:['Время выезда прошло','Эти поездки были запланированы на сегодня. Автор мог уже уехать.'],
+    regular:['Часто ездят по маршруту','Это прошлые объявления. О новой поездке можно спросить у автора.']
+  };
+  return Array.from(groups,([key,ids])=>{
+    const cards=ids.map(i=>cardHtml(items[i],i)).join('');
+    const count=`<small>${ids.length}</small>`;
+    if(folds[key]){
+      const [title,hint]=folds[key];
+      return `<details class="feed-fold" data-fold="${key}"><summary>${title}${count}</summary><p>${hint}</p>${cards}</details>`;
+    }
+    const title=key==='upcoming'?'Сегодня':items[ids[0]].day_key==='tomorrow'?'Завтра':
+      new Date(key+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long'});
+    return `<div class="feed-day">${esc(title)}${count}</div>${cards}`;
+  }).join('');
+}
+let refreshAt=Infinity;
+function refreshFeed(){
+  if(Date.now()>=refreshAt && !document.hidden && S.tab==='search' && S.results && !S.overlays.length)loadRides(true);
+}
+setInterval(refreshFeed,10000);
+document.addEventListener('visibilitychange',refreshFeed);
 let loadSeq = 0;
-async function loadRides() {
+async function loadRides(quiet=false) {
+  quiet=quiet===true; refreshAt=Infinity;
   const seq = ++loadSeq;
   renderRoute();
   if(!S.results || !complete(S.from,S.to))return;
-  $('#found').textContent = 'Ищу…';
-  $('#list').innerHTML = '<div class="skel"></div><div class="skel"></div>';
+  if(!quiet) $('#found').textContent = 'Ищу…';
+  if(!quiet) $('#list').innerHTML = '<div class="skel"></div><div class="skel"></div>';
   const q = new URLSearchParams({ kind: S.mode, from: S.from, to: S.to, day: S.day });
   let r;
-  try { r = await api('rides?' + q) } catch (e) { if(seq===loadSeq)$('#found').textContent=''; if (seq === loadSeq) $('#list').innerHTML = `<div class="empty"><b>Не загрузилось</b>${esc(e.message)}</div>`; return }
+  if(quiet) q.set('refresh','1');
+  try { r = await api('rides?' + q) } catch (e) { if(quiet && seq===loadSeq){refreshAt=Date.now()+30000;return} if(seq===loadSeq)$('#found').textContent=''; if (seq === loadSeq) $('#list').innerHTML = `<div class="empty"><b>Не загрузилось</b>${esc(e.message)}</div>`; return }
   if (seq !== loadSeq) return;
   if (r.locked) {
     $('#found').textContent = 'Заявки пассажиров';
     $('#list').innerHTML = `<div class="hero lock"><b>⛔️ Пробный доступ закончился</b><span>${esc(r.payment_text)}</span></div>`;
     return;
   }
+  const opened=$$('#list details[open]').map(d=>d.dataset.fold);
+  const expanded=$$('#list .ad-copy[aria-expanded=true]').map(b=>S.items[+b.closest('.card').dataset.i].id);
+  refreshAt=Date.now()+(r.refresh_in||300)*1000;
   S.items = r.items; S.counts = r.counts || {}; renderDays();
-  const live = r.items.filter(x => !x.stale).length;
-  $('#found').textContent = `Найдено ${live} ${S.mode==='driver'?plural(live,'поездка','поездки','поездок'):plural(live,'заявка','заявки','заявок')}`;
-  guideSoon('results');
+  const live = r.items.filter(x => !x.stale && !feedNotice(x)).length;
+  $('#found').textContent = live ? `Найдено ${live} ${S.mode==='driver'?plural(live,'поездка','поездки','поездок'):plural(live,'заявка','заявки','заявок')}` : 'Актуальных объявлений пока нет';
+  if(!quiet) guideSoon('results');
   if (!r.items.length) {
     const other = S.day !== 'all' ? `<button class="btn" id="all-days">Смотреть все дни</button>` : '';
     $('#list').innerHTML = `<div class="empty"><b>Пока ничего не найдено</b>Сохраните маршрут или создайте объявление.<br>${other}</div>`;
     const b = $('#all-days'); if (b) b.onclick = () => { S.day = 'all'; renderDays(); loadRides() };
     return;
   }
-  const liveHtml = r.items.map((it, i) => it.stale ? '' : cardHtml(it, i)).join('');
-  const old = r.items.map((it, i) => it.stale ? cardHtml(it, i) : '').join('');
-  const nOld = r.items.length - live;
-  $('#list').innerHTML = (liveHtml || (nOld ? '<div class="empty"><b>Сейчас никого 🤷</b>Ниже — кто ездит здесь часто, можно позвонить.</div>' : ''))
-    + (nOld ? `<div class="oldblk"><div class="oldhd">🕓 Сейчас не едут, но часто ездят — можно позвонить <i>${nOld}</i></div>${old}</div>` : '');
+  $('#list').innerHTML=feedSections(r.items);
+  if(quiet){
+    $$('#list details').forEach(d=>d.open=opened.includes(d.dataset.fold));
+    $$('#list .ad-copy').forEach(b=>{
+      if(expanded.includes(S.items[+b.closest('.card').dataset.i].id))b.setAttribute('aria-expanded','true');
+    });
+  }
 }
 $('#list').addEventListener('click', e=>{
   const text=e.target.closest('.ad-copy');
   if(text){text.setAttribute('aria-expanded',String(text.getAttribute('aria-expanded')!=='true'));return}
   const c=e.target.closest('.card'); if(c)openDetail(S.items[+c.dataset.i]);
 });
-$('#swap').onclick = () => { haptic(); [S.from, S.to] = [S.to, S.from]; loadRides() };
+$('#swap').onclick = () => { haptic(); [S.from, S.to] = [S.to, S.from]; rememberRoute(); renderRoute(); animateRouteChange(true) };
 $('#days').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; haptic(); S.day = b.dataset.day; renderDays(); loadRides() };
 $$('[data-pick]').forEach(b=>b.onclick=()=>{
   const k=b.dataset.pick;
   pickPlace(k==='from'?'Откуда':'Куда',false,v=>{
-    S[k]=v;renderRoute();
+    S[k]=v;rememberRoute();renderRoute();animateRouteChange(false);
     if(k==='from'&&!S.to)$('[data-pick="to"]').click();
   });
 });
 async function savePair(from,to){
   if(!complete(from,to))throw Error('Выберите два разных города');
   await api('filters',{method:'POST',body:{from,to,want:S.mode,both:true}});
-  await loadMe();renderRoute();if(S.tab==='notify')renderNotify();
+  await loadMe();if(S.tab==='notify'&&!complete(S.from,S.to)){S.from=from;S.to=to;rememberRoute()}renderRoute();if(S.tab==='notify')renderNotify();
   toast('Маршрут сохранён');askWrite(true);
 }
 $('#save-route').onclick=async e=>{
@@ -1258,7 +1352,7 @@ function openDetail(it) {
     + (it.badge ? `<div class="kv"><span>Этот номер</span><b>${esc(it.badge.icon + ' ' + it.badge.text)}</b></div>` : '');
   const text = cleanAd(it.text);
   $('#o-detail').innerHTML = `
-    <div class="hero"><span class="tag ${it.stale ? 'old' : isCar ? 'car' : 'pas'}">${it.stale ? '🕓 Ездит по этому маршруту' : isCar ? '🚗 Свободная машина' : '🙋 Ищет машину'}</span>
+    <div class="hero"><span class="tag ${it.stale ? 'old' : isCar ? 'car' : 'pas'}">${feedNotice(it) ? feedNotice(it) : it.stale ? '🕓 Ездит по этому маршруту' : isCar ? '🚗 Свободная машина' : '🙋 Ищет машину'}</span>
       <div class="big">${esc(routeOf(it))}</div><span>${esc(sub)}</span></div>
     ${it.phone ? `      <div class="acts" style="margin-bottom:8px"><a class="btn y big" data-act="call" data-ph="${esc(it.phone)}">📞 Позвонить</a></div>
       <div class="acts" style="margin-bottom:12px"><a class="btn v" data-act="viber" data-ph="${esc(it.phone)}">${IC_VB} Viber</a><a class="btn wa" data-act="wa" data-ph="${esc(it.phone)}">${IC_WA} WhatsApp</a><a class="btn tgb" data-act="tgph" data-ph="${esc(it.phone)}">✈️ Telegram</a></div>`
@@ -2061,7 +2155,7 @@ $('#p-reset').onclick = () => {
   const go = async () => {
     try { await api('reset', { method: 'POST' }) } catch (e) { return toast(e.message) }
     ['mode', 'from', 'to', 'phone'].forEach(k => { try { localStorage.removeItem('pp_' + k) } catch {} });
-    S.results=false;store.set(userKey('routes'),[]); S.from = ''; S.to = ''; S.day = 'all'; S.mode = S.me.role === 'driver' ? 'passenger' : 'driver';
+    S.results=false;store.set(userKey('routes'),[]);store.set(userKey('lastRoute'),null); S.from = ''; S.to = ''; S.day = 'all'; S.mode = S.me.role === 'driver' ? 'passenger' : 'driver';
     await loadMe(); renderProfile(); haptic('heavy'); toast('Всё сброшено'); showTab('search'); loadRides();
   };
   if (tg && tg.showConfirm) tg.showConfirm('Сбросить всё? Маршруты уведомлений удалятся.', ok => ok && go()); else go();
@@ -3469,7 +3563,7 @@ $('#o-tr').onchange = async e => {
   try {
     const [me, places] = await Promise.all([api('me'), api('places')]);
     S.me = me; S.places = places; $('#hdr-admin').style.display = $('#hdr-lang').style.display = me.is_admin ? '' : 'none';
-    S.from=''; S.to=''; S.mode = me.role === 'driver' ? 'passenger' : 'driver';
+    restoreRoute(); S.mode = me.role === 'driver' ? 'passenger' : 'driver';
   } catch (e) { $('#list').innerHTML = `<div class="empty"><b>Не удалось войти</b>${esc(e.message)}</div>`; return }
   loadRides();
   loadChat(); setInterval(() => { if (document.visibilityState === 'visible' && !S.overlays.includes('o-chat')) loadChat() }, 60000);   // красная точка на 💬
