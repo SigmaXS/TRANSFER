@@ -705,7 +705,7 @@ a{color:inherit;text-decoration:none}
 #recent svg,#edit-search svg{flex:none}
 #edit-search,#save-route{display:flex;width:100%;align-items:center;justify-content:center;gap:12px;font-size:18px;min-height:47px;overflow-wrap:anywhere}
 #save-route{margin:9px 0;font-size:16px}
-#v-search:not(.results) :is(#edit-search,#save-route,#fabrow,#found),#v-search.results :is(#landscape,h1,.route,#find-trip,#recent){display:none!important}
+#v-search:not(.results) :is(#edit-search,#save-route,#fab,#found),#v-search.results :is(#landscape,h1,.route,#find-trip,#recent){display:none!important}
 #v-search #list .card{margin:10px 0;padding:13px;box-shadow:none}
 #list .ct{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
 #list strong{display:flex;align-items:center;gap:6px;color:#97e77b;font-size:14px}
@@ -726,6 +726,11 @@ a{color:inherit;text-decoration:none}
 #nav button i{background:transparent;color:inherit}
 #nav svg{height:23px;width:23px}#v-search .acts svg{flex:none} #hdr-admin{display:none!important}
 #nav button{font-size:clamp(10px,2.9vw,12px)}
+#v-search{bottom:calc(136px + env(safe-area-inset-bottom,0px));padding-bottom:8px}
+#fabrow{max-width:540px;margin:auto;justify-content:flex-end}
+#v-search #fab{flex:1;min-width:0;font-size:clamp(14px,4.3vw,17px)}
+#chat-float{height:52px;background:#1c344e;border-color:#395671;color:#fff}
+#chat-float i{top:-4px;right:-4px;background:#db4848}
 #chat-btn{width:100%;margin-top:14px}
 #chat-btn:not(.new) i{display:none}
 #tour .bub{max-height:55vh;overflow:auto}
@@ -781,7 +786,10 @@ a{color:inherit;text-decoration:none}
   <div id="found"></div>
   <div id="list"></div>
   <button id="save-route">Сохранить маршрут</button>
-  <div id="fabrow"><button class="primary" id="fab">＋ Создать объявление</button></div>
+  <div class="fabrow" id="fabrow">
+    <button class="primary" id="fab">＋ Создать объявление</button>
+    <button class="fabchat" id="chat-float" aria-label="Общий чат">💬<i></i></button>
+  </div>
 </section>
 <dialog id="route-check"><h3>Сохранить маршрут?</h3><p></p><button class="primary">Сохранить</button><button class="cancel">Отмена</button></dialog>
 
@@ -1491,8 +1499,11 @@ function renderChat() {
 function chatUnread() { const seen = store.get('chat_seen', 0); return C.items.filter(m => m.id > seen && !m.own).length }
 function renderChatBadge() {
   const n = chatUnread();
-  $('#chat-btn').classList.toggle('new', n > 0);
-  $('#chat-btn i').textContent = n > 99 ? '99+' : n;
+  for(const btn of $$('#chat-btn, #chat-float')){
+    btn.classList.toggle('new',n>0);
+    btn.querySelector('i').textContent=n>99?'99+':n;
+    btn.setAttribute('aria-label',n?'Общий чат, непрочитанных '+n:'Общий чат');
+  }
 }
 async function loadChat() {
   try { const r = await api('chat'); C.items = r.items; C.canDel = r.can_delete } catch { return }
@@ -1540,7 +1551,7 @@ function openChat() {
   clearInterval(C.timer);
   C.timer = setInterval(() => { if (S.overlays[S.overlays.length - 1] === 'o-chat' && document.visibilityState === 'visible') loadChat(); else if (!S.overlays.includes('o-chat')) clearInterval(C.timer) }, 5000);
 }
-$('#chat-btn').onclick = openChat;
+$('#chat-float').onclick = $('#chat-btn').onclick = openChat;
 $('#chat-in').oninput = e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px' };
 $('#chat-send').onclick = async () => {
   const el = $('#chat-in'), text = el.value.trim();
