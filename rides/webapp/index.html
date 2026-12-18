@@ -764,6 +764,17 @@ a{color:inherit;text-decoration:none}
 .feed-fold summary:after{content:'';width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin:0 3px 4px}
 .feed-fold[open] summary:after{transform:rotate(225deg);margin:4px 3px 0}
 .feed-fold p{font-size:13px;color:var(--mut);margin:10px 4px}
+
+.ride-number{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;color:var(--tx);min-height:36px;letter-spacing:.25px}
+.ride-number svg{color:var(--mut)}
+#list .ride-actions{gap:6px;flex-wrap:wrap;margin-top:4px}
+#list .ride-actions.compact-msg .ride-msg{flex:0 0 42px}
+#list .compact-msg .ride-msg span{display:none}
+.ride-msg .bi{width:23px;height:23px}
+#o-detail .ride-actions{flex-wrap:wrap;margin:4px 0 12px}
+#o-detail .ride-actions .btn{display:flex;align-items:center;justify-content:center;gap:5px;flex:1 1 105px;min-height:44px}
+#o-detail .ride-actions .ride-call{flex-basis:100%;background:var(--acc);color:var(--onacc)}
+#list .ride-actions .ride-call{min-width:106px}
 </style>
 </head>
 <body>
@@ -1132,16 +1143,43 @@ function mainRideIcon(name){
 }
 $$('#nav [data-tab]').forEach(b=>b.querySelector('i').innerHTML=mainRideIcon(b.dataset.tab));
 function cleanAd(value){
-  return String(value||'').replace(/(?:\+?(?:373|380?|40)[ \t.-]*)?(?:\(?0?\d{2,3}\)?[ \t.-]*)\d(?:[ \t-]*\d){5,7}(?!\d)/g,'').replace(/^[ \t]*\+[ \t]*$/gm,'').replace(/\n{3,}/g,'\n\n').trim();
+  return String(value||'').trim();
+}
+function rideContacts(it,detail=false){
+  const ph=esc(it.phone||'');
+  const text=[it.text,it.comment].filter(Boolean).join('\n').toLowerCase();
+  const services={viber:'viber|вайбер|вибер|вайбэр',tg:'telegram|телеграмм?|телега|тг|tg',wa:'whats?\\s*app|wa\\.me|ватсапп?|вацап|вотсап|вапсап|wa'};
+  const mentioned=[],blocked=[];
+  for(const [key,pattern] of Object.entries(services)){
+    const name='(?:'+pattern+')';
+    const token='(?<![а-яёa-z])'+name+'(?![а-яёa-z])';
+    if(!new RegExp(token,'iu').test(text))continue;
+    const neg=new RegExp('(?:нет|без|кроме|не|немає|нема|no)\\s+(?:в\\s+)?'+name+'[ау]?|'+token+'[\\s:—-]*(?:нет|не работает|немає|нема|отсутствует)','iu');
+    (neg.test(text)?blocked:mentioned).push(key);
+  }
+  const channels=new Set(mentioned);
+  if(!channels.size){
+    if(it.telegram)channels.add('tg');
+    if(it.group_kind==='viber'||/viber/i.test(it.source_label||it.source))channels.add('viber');
+  }
+  const links=[];
+  for(const [key,title,icon] of [['tg','Telegram',IC_TG],['viber','Viber',IC_VB],['wa','WhatsApp',IC_WA]]){
+    if(!channels.has(key)||blocked.includes(key))continue;
+    const direct=key==='tg'&&it.telegram;
+    if(!direct&&(!ph||it.phone_old))continue;
+    const dest=direct?'data-act="tg" data-u="'+esc(it.telegram)+'"':'data-act="'+(key==='tg'?'tgph':key)+'" data-ph="'+ph+'"';
+    links.push(`<button class="btn ride-msg" ${dest} aria-label="${title}" title="${title}">${icon}<span>${title}</span></button>`);
+  }
+  const group=!links.length&&(!detail||!it.msg_link)?groupBtn({...it,telegram:null}):'';
+  const call=ph?`<button class="btn ride-call" data-act="call" data-ph="${ph}">${mainRideIcon('call')}Позвонить</button>`:'';
+  const number=ph?`<button class="ride-number" data-act="copy" data-ph="${ph}" aria-label="Скопировать номер ${ph}">${esc(pretty(it.phone))} <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>`:'';
+  return number+(call||links.length||group?`<div class="acts ride-actions${links.length>1&&!detail?' compact-msg':''}">${call}${links.join('')}${group}</div>`:'');
 }
 function cardHtml(it,i){
   const text=cleanAd(it.text||it.comment);
   const car=it.kind==='driver', count=car?it.seats:it.people;
   const source=/viber/i.test(it.source_label||it.source)?'Viber':it.telegram||it.msg_link||it.group_link?'Telegram':it.source_label;
   const meta=[cleanAd(who(it)),count&&(car?count+' '+plural(count,'место','места','мест'):count+' чел.'),source,it.stale?'':it.ago].filter(Boolean).map(esc).join(' · ');
-  const call=it.phone?`<button class="btn" data-act="call" data-ph="${esc(it.phone)}">${mainRideIcon('call')}Позвонить</button>`:'';
-  const write=it.telegram||it.msg_link?groupBtn(it).replace(/>[^<]*<\/a>/,'>'+mainRideIcon('send')+'Написать</a>'):
-    it.phone?`<button class="btn" data-act="${source==='Viber'?'viber':'wa'}" data-ph="${esc(it.phone)}">${mainRideIcon('send')}Написать</button>`:groupBtn(it);
   const tag=feedNotice(it)?`<span class="tag old">${feedNotice(it)}</span>`:it.own||it.stale||it.parcel?cardTag(it):`<strong>${mainRideIcon(car?'car':'profile')}${car?'Свободная машина':'Ищет машину'}</strong>`;
   return `<article class="card${it.stale?' stale':''}" data-i="${i}">
     <div class="ct">${tag}${cardTime(it)}</div>
@@ -1149,7 +1187,7 @@ function cardHtml(it,i){
     ${text?`<button class="ad-copy" aria-expanded="false" data-notr>${esc(text)}</button>`:''}
     ${it.guess?'<div class="badge">Уточните маршрут у автора</div>':''}
     ${it.phone_old?'<div class="badge">Номер из прошлой заявки автора</div>':''}
-    ${call||write?`<div class="acts">${call}${write}</div>`:''}
+    ${rideContacts(it)}
     <button class="more">Подробнее ﹀</button></article>`;
 }
 document.addEventListener('click', e => {
@@ -1361,10 +1399,8 @@ function openDetail(it) {
   $('#o-detail').innerHTML = `
     <div class="hero"><span class="tag ${it.stale ? 'old' : isCar ? 'car' : 'pas'}">${feedNotice(it) ? feedNotice(it) : it.stale ? '🕓 Ездит по этому маршруту' : isCar ? '🚗 Свободная машина' : '🙋 Ищет машину'}</span>
       <div class="big">${esc(routeOf(it))}</div><span>${esc(sub)}</span></div>
-    ${it.phone ? `      <div class="acts" style="margin-bottom:8px"><a class="btn y big" data-act="call" data-ph="${esc(it.phone)}">📞 Позвонить</a></div>
-      <div class="acts" style="margin-bottom:12px"><a class="btn v" data-act="viber" data-ph="${esc(it.phone)}">${IC_VB} Viber</a><a class="btn wa" data-act="wa" data-ph="${esc(it.phone)}">${IC_WA} WhatsApp</a><a class="btn tgb" data-act="tgph" data-ph="${esc(it.phone)}">✈️ Telegram</a></div>`
-      : (it.msg_link && !it.telegram) ? '<div style="height:12px"></div>' : `<div class="acts" style="margin:12px 0">${groupBtn(it).replace('class="btn', 'class="btn y big')}</div>`}
-    ${it.telegram && it.phone ? `<div class="acts" style="margin-bottom:12px"><a class="btn" data-act="tg" data-u="${esc(it.telegram)}">✉️ Написать в Telegram</a></div>` : ''}
+    ${it.phone_old?'<div class="badge">Номер из прошлой заявки автора</div>':''}
+    ${rideContacts(it,true)}
     ${it.msg_link ? `<div class="acts" style="margin-bottom:${it.private ? 8 : 12}px"><a class="btn big${it.phone || it.telegram ? '' : ' y'}" data-act="url" data-url="${esc(it.msg_link)}">💬 Открыть сообщение в группе</a>${it.join ? `<a class="btn big" data-act="url" data-url="${esc(it.join)}" style="flex:.6">➕ Вступить</a>` : ''}</div>
       ${it.private ? `<div class="hint">🔒 Группа закрытая: сообщение откроется, только если вы в ней состоите.${it.join ? ' Сначала нажмите «Вступить».' : ''}</div>` : ''}` : ''}
     <div class="lbl"><span>Подробно</span></div>
