@@ -1146,7 +1146,12 @@ function cleanAd(value){
   return String(value||'').trim();
 }
 function rideContacts(it,detail=false){
-  const ph=esc(it.phone||'');
+  const digits=String(it.phone||'').replace(/\D/g,'');
+  const local=digits.match(/^(?:00373|373|0)?([67]\d{7})$/);
+  const phone=local?'+373'+local[1]:it.phone||'';
+  const ph=esc(phone);
+  const display=local?phone.replace(/^(\+373)(\d{2})(\d{3})(\d{3})$/,'$1 $2 $3 $4'):pretty(phone);
+  const fromViber=it.group_kind==='viber'||/viber/i.test(it.source_label||it.source);
   const text=[it.text,it.comment].filter(Boolean).join('\n').toLowerCase();
   const services={viber:'viber|вайбер|вибер|вайбэр',tg:'telegram|телеграмм?|телега|тг|tg',wa:'whats?\\s*app|wa\\.me|ватсапп?|вацап|вотсап|вапсап|wa'};
   const mentioned=[],blocked=[];
@@ -1160,19 +1165,19 @@ function rideContacts(it,detail=false){
   const channels=new Set(mentioned);
   if(!channels.size){
     if(it.telegram)channels.add('tg');
-    if(it.group_kind==='viber'||/viber/i.test(it.source_label||it.source))channels.add('viber');
   }
+  if(fromViber && ph)channels.add('viber');
   const links=[];
   for(const [key,title,icon] of [['tg','Telegram',IC_TG],['viber','Viber',IC_VB],['wa','WhatsApp',IC_WA]]){
     if(!channels.has(key)||blocked.includes(key))continue;
     const direct=key==='tg'&&it.telegram;
-    if(!direct&&(!ph||it.phone_old))continue;
+    if(!direct&&(!ph||(it.phone_old&&!(fromViber&&key==='viber'))))continue;
     const dest=direct?'data-act="tg" data-u="'+esc(it.telegram)+'"':'data-act="'+(key==='tg'?'tgph':key)+'" data-ph="'+ph+'"';
     links.push(`<button class="btn ride-msg" ${dest} aria-label="${title}" title="${title}">${icon}<span>${title}</span></button>`);
   }
   const group=!links.length&&(!detail||!it.msg_link)?groupBtn({...it,telegram:null}):'';
   const call=ph?`<button class="btn ride-call" data-act="call" data-ph="${ph}">${mainRideIcon('call')}Позвонить</button>`:'';
-  const number=ph?`<button class="ride-number" data-act="copy" data-ph="${ph}" aria-label="Скопировать номер ${ph}">${esc(pretty(it.phone))} <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>`:'';
+  const number=ph?`<button class="ride-number" data-act="copy" data-ph="${ph}" aria-label="Скопировать номер ${ph}">${esc(display)} <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>`:'';
   return number+(call||links.length||group?`<div class="acts ride-actions${links.length>1&&!detail?' compact-msg':''}">${call}${links.join('')}${group}</div>`:'');
 }
 function cardHtml(it,i){
@@ -1204,7 +1209,7 @@ document.addEventListener('click', e => {
   }
   else if (act === 'wa') openUrl('https://wa.me/' + intl(a.dataset.ph).replace(/\D/g, '') + (a.dataset.text ? '?text=' + encodeURIComponent(a.dataset.text) : ''));
   else if (act === 'tgph') openUrl('https://t.me/' + intl(a.dataset.ph));
-  else if (act === 'copy') copy(pretty(a.dataset.ph), 'Номер скопирован');
+  else if (act === 'copy') copy(a.dataset.ph.startsWith('+373')?a.dataset.ph:pretty(a.dataset.ph), 'Номер скопирован');
   else if (act === 'tg') openUrl('https://t.me/' + a.dataset.u);
   else if (act === 'url') openUrl(a.dataset.url);
   else if (act === 'vfind') { copy(a.dataset.q, '📋 Скопировано: вставьте в 🔍 поиск группы'); setTimeout(() => openUrl(a.dataset.url), 700) }
